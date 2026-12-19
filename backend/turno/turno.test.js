@@ -36,8 +36,9 @@ test("tomar comanda, preparar café, servir y lavar manualmente", () => {
   use(table.label);
   assert.equal(p.bag[0].dirty, "taza");
   use("Pase");
-  assert.equal(s.pass.length, 0);
-  assert.equal(p.bag.length, 1);
+  assert.equal(s.pass.length, 1);
+  assert.equal(p.bag.length, 0);
+  p.bag.push(s.pass.shift());
   use("Bacha", 12);
   const saved = s.wash;
   for (let i = 0; i < 50; i++) g.step(0.05);
@@ -175,4 +176,13 @@ test("horno paralelo y objetos recuperables",()=>{
  p.bag=[{dirty:"taza"}];p.x=300;p.y=300;service.discard(s,p);
  assert.equal(p.bag.length,0);assert.equal(s.floor[0].item.dirty,"taza");
  g.input(p.id,{use:true});g.step(.05);assert.equal(p.bag[0].dirty,"taza");
+});
+
+test("tres platos se conservan y pasan de sala a cocina",()=>{
+ const s=run().s,p=s.players[0],o={label:"Pase",y:423};
+ for(let i=0;i<3;i++) service.act(s,p,{phase:"dirty",dishes:["plato"]},{press:true},0);
+ assert.equal(p.bag.length,3);
+ p.y=480;service.act(s,p,o,{press:true},0);assert.equal(s.pass.length,3);assert.equal(p.bag.length,0);
+ p.y=370;service.act(s,p,o,{press:true},0);assert.equal(p.bag.length,3);assert.equal(s.pass.length,0);
+ service.act(s,p,{label:"Bacha"},{press:true},0);assert.equal(s.sink.length,3);assert.equal(p.bag.length,0);
 });

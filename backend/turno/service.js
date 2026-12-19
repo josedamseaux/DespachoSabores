@@ -1,4 +1,5 @@
 const { menu, batches } = require("./menu");
+const capacity = p => 3;
 const fail = (s, cost) => {
   s.rep = Math.max(0, s.rep - cost);
   s.combo = 0;
@@ -50,7 +51,7 @@ function table(s, p, o, room) {
     return;
   }
   if (o.phase === "dirty") {
-    if (o.dishes.length && room) p.bag.push({ dirty: o.dishes.shift() });
+    while (o.dishes.length && p.bag.length < capacity(p)) p.bag.push({ dirty: o.dishes.shift() });
     if (!o.dishes.length) {
       o.phase = "free";
       o.wait = 4;
@@ -94,7 +95,9 @@ function select(s, p, k) {
 }
 function wash(s, p, k, dt) {
   const i = p.bag.findIndex((a) => a.dirty);
-  if (k.press && i >= 0) s.sink.push(p.bag.splice(i, 1)[0].dirty);
+  if (k.press && i >= 0) {
+    for (let j = p.bag.length - 1; j >= 0; j--) if (p.bag[j].dirty) s.sink.push(p.bag.splice(j, 1)[0].dirty);
+  }
   if (!k.use || !s.sink.length || s.washer) return;
   s.washer = p.id;
   s.wash +=
@@ -107,7 +110,7 @@ function wash(s, p, k, dt) {
 }
 function act(s, p, o, k, dt) {
   const bag = p.bag,
-    room = bag.length < (["Sala", "Barra"].includes(p.role) ? 2 : 1);
+    room = bag.length < capacity(p);
   if (o.phase) {
     if (k.press) table(s, p, o, room);
     return;
@@ -118,9 +121,14 @@ function act(s, p, o, k, dt) {
   }
   if (o.label === "Pase") {
     if (!k.press) return;
-    if (p.y < o.y && bag[0]?.ready && s.pass.length < 3)
-      s.pass.push(bag.shift());
-    else if (p.y > o.y && room && s.pass.length) bag.push(s.pass.shift());
+    const kitchen = p.y < o.y;
+    const deposit = a => kitchen ? a.ready : a.dirty;
+    if (bag.some(deposit)) {
+      while (s.pass.length < 4 && bag.some(deposit)) s.pass.push(bag.splice(bag.findIndex(deposit), 1)[0]);
+    } else {
+      const take = a => kitchen ? a.dirty : a.ready;
+      while (bag.length < capacity(p) && s.pass.some(take)) bag.push(s.pass.splice(s.pass.findIndex(take), 1)[0]);
+    }
     return;
   }
   if (o.label === "Depósito") {
@@ -216,4 +224,4 @@ function discard(s, p) {
     s.floor.push({x,y,item:p.bag.shift()}); return;
   }
 }
-module.exports = { customers, select, act, discard };
+module.exports = { capacity, customers, select, act, discard };

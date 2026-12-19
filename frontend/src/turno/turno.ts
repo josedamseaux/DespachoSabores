@@ -7,6 +7,7 @@ export interface Item {
   lot?: string;
   ready?: boolean;
   prepared?: boolean;
+  step?: number;
 }
 export interface Player {
   id: string;
@@ -72,6 +73,28 @@ export class Turno implements OnDestroy {
   keys = new Set<string>();
   game?: Game;
   music = signal(false);
+  effects = signal(false);
+  private fx?: AudioContext;
+  toggleEffects() {
+    if (this.effects()) { void this.fx?.close(); this.fx=undefined; this.effects.set(false); return; }
+    this.fx=new AudioContext(); void this.fx.resume(); this.effects.set(true); this.sound([660,880]);
+  }
+  private sound(notes: number[]) {
+    const ctx=this.fx; if (!ctx || !this.effects()) return;
+    notes.forEach((f,i)=>{const t=ctx.currentTime+i*.12, o=ctx.createOscillator(), g=ctx.createGain();
+      o.type="triangle"; o.frequency.value=f; g.gain.setValueAtTime(.07,t); g.gain.exponentialRampToValueAtTime(.001,t+.18);
+      o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.2);});
+  }
+  private events(s: State) {
+    const old=this.state(); if (!old || old.status!=="play" || s.status!=="play") return;
+    if(s.objects.some((o,i)=>o.phase==="ask" && old.objects[i]?.phase!=="ask")) this.sound([784,1047]);
+    if(s.cash>old.cash) this.sound([880,1175,1568]);
+    if(s.rep<old.rep) this.sound([330,220]);
+    if(s.oven.filter(o=>o.burned).length>old.oven.filter(o=>o.burned).length) this.sound([220,440,220]);
+    if(s.oven.filter(o=>o.wait<=0&&!o.burned).length>old.oven.filter(o=>o.wait<=0&&!o.burned).length) this.sound([1047,1319]);
+    if(s.sink.length>old.sink.length || s.pass.length>old.pass.length) this.sound([1300,950]);
+    if(Object.keys(s.clean).some(k=>s.clean[k as keyof State["clean"]]>old.clean[k as keyof State["clean"]])) this.sound([520,610]);
+  }
   private audio?: AudioContext;
   private timer?: ReturnType<typeof setInterval>;
   private beat = 0;
@@ -100,7 +123,7 @@ export class Turno implements OnDestroy {
     clearInterval(this.timer); void this.audio?.close(); this.audio=undefined; this.music.set(false);
   }
   constructor() {
-    this.socket.on("state", (s: State) => this.state.set(s));
+    this.socket.on("state", (s: State) => { this.events(s); this.state.set(s); });
     this.socket.on("connect_error", () =>
       this.fail("No hay conexión con el servidor"),
     );
@@ -182,6 +205,7 @@ export class Turno implements OnDestroy {
   }
   ngOnDestroy() {
     this.stopMusic();
+    void this.fx?.close();
     this.socket.disconnect();
     this.game?.destroy(true);
   }

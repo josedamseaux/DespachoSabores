@@ -1,6 +1,6 @@
 const { layout, move, target } = require("./map");
 const { menu, inventory, batches } = require("./menu");
-const { customers, select, act, discard } = require("./service");
+const { customers, select, act, discard, capacity } = require("./service");
 const survival = require("./survival");
 class Engine {
   constructor(mode = survival) {
@@ -95,7 +95,7 @@ class Engine {
         p.progress = 0;
       p.target = i;
       const ground = s.floor.map((v,j)=>({j,d:Math.hypot(v.x-p.x,v.y-p.y)})).filter(v=>v.d<48).sort((a,b)=>a.d-b.d)[0];
-      if (k.press && ground && p.bag.length < (["Sala","Barra"].includes(p.role)?2:1)) p.bag.push(s.floor.splice(ground.j,1)[0].item);
+      if (k.press && ground && p.bag.length < capacity(p)) p.bag.push(s.floor.splice(ground.j,1)[0].item);
       else if (i != null && (k.use || k.press)) act(s, p, s.objects[i], k, dt);
       const item = p.bag[0];
       p.route = item?.dirty

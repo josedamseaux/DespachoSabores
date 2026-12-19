@@ -4,7 +4,7 @@
   </header>
   <div id="board" [hidden]="state()?.status!=='play'"></div>
   @if(state();as s){ @if(s.status==='play'){
-  <footer>WASD · Mover　　 E · Usar　　 Shift · Impulso　　 X · Soltar <button (click)="toggleMusic()">{{music() ? "Silenciar música" : "Activar música"}}</button></footer>
+  <footer>WASD · Mover　　 E · Usar　　 Shift · Impulso　　 X · Soltar <button (click)="toggleMusic()">{{music() ? "Silenciar música" : "Activar música"}}</button> <button (click)="toggleEffects()">{{effects() ? "Silenciar efectos" : "Activar efectos"}}</button></footer>
   }@else{
   <section>
     @if(s.status==='over'){<small>FIN DEL TURNO</small>

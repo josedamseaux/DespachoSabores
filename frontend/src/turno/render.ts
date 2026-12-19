@@ -236,7 +236,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
         rect(x + 16, y - 12, 21, 8, ink);
       }
       if (l === "Pase")
-        for (let j = 0; j < s.pass.length; j++) dish(a + 26 + j * 52, y);
+        for (let j = 0; j < s.pass.length; j++) icon(s.pass[j], a + 21 + j * 40, y);
       if (l === "Cafetera") {
         rect(a + 8, b + 6, w - 16, 24, ink);
         for (let j = 0; j < 3; j++) {
@@ -254,7 +254,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       caption(
         x,
         l === "Pase" ? y - 30 : b + h - 15,
-        l === "Bacha" ? l + " · " + s.sink.length : l,
+        l === "Bacha" ? l + " · " + s.sink.length : l === "Pase" ? l + " · " + s.pass.length + "/4" : l,
       );
     }
     if (me.target === i) {
@@ -272,7 +272,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
   });
   function icon(a: Item, x: number, y: number) {
     const n = a.name || "";
-    dot(x, y, 24, ink);
+    dot(x, y, 24, a.dirty ? "#a65b38" : a.ready ? "#248653" : "#d49a24");
     dot(x, y, 20, "#fff5d5");
     if (a.dirty) {
       dish(x, y + 3);
@@ -301,6 +301,9 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       rect(x - 14, y, 28, 4, cream);
       rect(x - 14, y - 9, 28, 4, gold);
       dot(x, y - 11, 5, red);
+    } else if (/Pan|toast|Tostado|Hamburguesa|Pollo|Tarta|Wok|Ñoquis|Moussaka|Yogurt/.test(n)) {
+      const glyph = /Hamburguesa/.test(n) ? "🍔" : /Pollo/.test(n) ? "🍗" : /Tarta|Moussaka/.test(n) ? "🥧" : /Wok/.test(n) ? "🍚" : /Ñoquis/.test(n) ? "🍝" : /Yogurt/.test(n) ? "🥣" : /toast|Tostado/.test(n) ? "🥪" : "🥖";
+      text(glyph,x,y,ink,28);
     } else if (!a.ready) {
       rect(x - 11, y - 8, 22, 22, wood);
       dot(x - 6, y - 7, 7, teal);
@@ -312,6 +315,19 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       dot(x + 5, y + 3, 7, wood);
       dot(x + 5, y - 6, 5, red);
     }
+    if (!a.dirty) {
+      const next = a.lot ? (a.prepared ? "Horno" : "Preparar") : a.ready ? "Listo" : nextStep(a);
+      if (next) { rect(x-28,y+15,56,15,a.ready?"#248653":"#8b531b"); text(next,x,y+22,"#fff",11); }
+    }
+  }
+  function nextStep(a: Item) {
+    const n=a.name||"";
+    if (/Pan|Tarta|Moussaka/.test(n)) return "Horno";
+    if (/Yogurt/.test(n)) return "Preparar";
+    if (/toast|Tostado/.test(n)) return a.step===1?"Preparar":"Horno";
+    if (/Pollo|Hamburguesa|Wok/.test(n)) return a.step===1?"Preparar":"Cocinar";
+    if (/Ñoquis/.test(n)) return "Cocinar";
+    return "Preparar";
   }
   for (const v of s.floor) icon(v.item,v.x,v.y);
   for (const p of [...s.players].sort(
@@ -387,7 +403,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
   if (a) line("LLEVAS", 302, mint, 22);
   if (a) icon(a, 1053, 351);
   line(itemName(a), 361, gold, 31, a ? 1090 : 1030, a ? 355 : 414);
-  if (me.bag[1]) line("Q   " + itemName(me.bag[1]), 402, cream, 24);
+  if (me.bag.length > 1) line("Q · " + me.bag.length + "/3 · " + me.bag.slice(1).map(itemName).join(" + "), 402, cream, 20);
   rect(1028, 423, 422, 2, "#32615b");
   const active = s.objects.filter(
     (o) => o.phase === "order" || o.phase === "ask",
