@@ -1,25 +1,65 @@
 <main>
-<header><b>✦ DESPACHO SABORES</b><span>SUPERVIVENCIA　/　01</span></header>
-<div id="board" [hidden]="state()?.status!=='play'"></div>
-@if(state();as s){
- @if(s.status==='play'){
- <footer>WASD · Mover　 E / Espacio · Usar o mantener　 Shift · Impulso　 Q · Cambiar objeto</footer>
- <footer>Café + Leche → Latte　 Pan → Tostar　 Verde → Cortar　 Sucio → Lavar</footer>
- }@else{
- <section>
- @if(s.status==='over'){<small>FIN DEL TURNO</small><h1>{{s.cash}} €</h1><p>{{s.served}} mesas · {{s.time.toFixed(0)}} segundos · Ronda {{s.wave}}</p>}
- @else{<small>CÓDIGO DE SALA</small><h1>{{code()}}</h1>}
- @for(p of s.players;track p.id){<p>{{p.name}} · {{p.role}} @if($first){★}</p>}
- @if(s.players[0]?.id===socket.id){<button (click)="socket.emit('start')">{{s.status==='over'?'Otra partida':'Abrir restaurante'}}</button>}
- @else{<p>Esperando al anfitrión…</p>}
- <button class="soft" (click)="leave()">Salir</button></section>
- }
-}@else{
-<section><small>★　COOPERATIVO　·　1–4　★</small><h1>Turno de<br>mañana</h1>
-<input #name aria-label="Nombre" placeholder="Tu nombre" maxlength="12">
-<div>@for(r of ['Cocina','Sala'];track r){<button [class.soft]="role!==r" (click)="role=r">{{r}}</button>}</div>
-<button [disabled]="busy()" (click)="join(name.value,'')">Crear sala privada</button>
-<div><input #pin (input)="0" aria-label="Código" placeholder="Código" maxlength="6"><button class="soft" [disabled]="busy()||!pin.value.trim()" (click)="join(name.value,pin.value)">Unirme</button></div>
-@if(error()){<p role="alert">{{error()}}</p>}
-</section>}
+  <header><b>✦ DESPACHO SABORES</b><span>SUPERVIVENCIA　/　01</span></header>
+  <div id="board" [hidden]="state()?.status!=='play'"></div>
+  @if(state();as s){ @if(s.status==='play'){
+  <footer>
+    WASD · Mover　 E / Espacio · Usar o mantener　 Shift · Impulso　 Q · Cambiar
+    objeto
+  </footer>
+  <footer>
+    Café + Leche → Latte　 Pan → Tostar　 Verde → Cortar　 Sucio → Lavar
+  </footer>
+  }@else{
+  <section>
+    @if(s.status==='over'){<small>FIN DEL TURNO</small>
+    <h1>{{s.cash}} €</h1>
+    <p>
+      {{s.served}} mesas · {{s.time.toFixed(0)}} segundos · Ronda {{s.wave}}
+    </p>
+    } @else{<small>CÓDIGO DE SALA</small>
+    <h1>{{code()}}</h1>
+    } @for(p of s.players;track p.id){
+    <p>{{p.name}} · {{p.role}} @if($first){★}</p>
+    } @if(s.players[0]?.id===socket.id){<button (click)="socket.emit('start')">
+      {{s.status==='over'?'Otra partida':'Abrir restaurante'}}</button
+    >} @else{
+    <p>Esperando al anfitrión…</p>
+    } <button class="soft" (click)="leave()">Salir</button>
+  </section>
+  } }@else{
+  <section>
+    <small>★　COOPERATIVO　·　1–4　★</small>
+    <h1>Turno de<br />mañana</h1>
+    <input #name aria-label="Nombre" placeholder="Tu nombre" maxlength="12" />
+    <div>
+      @for(r of ['Cocina','Sala'];track r){<button
+        [class.soft]="role!==r"
+        (click)="role=r"
+      >
+        {{r}}</button
+      >}
+    </div>
+    <button [disabled]="busy()" (click)="join(name.value,'')">
+      Crear sala privada
+    </button>
+    <div>
+      <input
+        #pin
+        (input)="0"
+        aria-label="Código"
+        placeholder="Código"
+        maxlength="6"
+      /><button
+        class="soft"
+        [disabled]="busy()||!pin.value.trim()"
+        (click)="join(name.value,pin.value)"
+      >
+        Unirme
+      </button>
+    </div>
+    @if(error()){
+    <p role="alert">{{error()}}</p>
+    }
+  </section>
+  }
 </main>
