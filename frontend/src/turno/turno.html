@@ -1,13 +1,13 @@
-<main>
-  <header><b>✦ DESPACHO SABORES</b><span>SUPERVIVENCIA　/　01</span></header>
+<main [class.playing]="state()?.status==='play'">
+  <header><b>✦ DESPACHO SABORES</b><span>SUPERVIVENCIA　/　{{code() || "01"}}</span></header>
   <div id="board" [hidden]="state()?.status!=='play'"></div>
   @if(state();as s){ @if(s.status==='play'){
   <footer>
-    WASD · Mover　 E / Espacio · Usar o mantener　 Shift · Impulso　 Q · Cambiar
-    objeto
+    WASD mover · E usar o mantener · Shift impulso · R pedido · Q bandeja · B lote · X descartar
+
   </footer>
   <footer>
-    Café + Leche → Latte　 Pan → Tostar　 Verde → Cortar　 Sucio → Lavar
+    Entrega por la ventana. Devuelve la vajilla por la puerta izquierda y mantén E en la bacha.
   </footer>
   }@else{
   <section>
@@ -28,11 +28,11 @@
   </section>
   } }@else{
   <section>
-    <small>★　COOPERATIVO　·　1–4　★</small>
-    <h1>Turno de<br />mañana</h1>
+    <small>SIN GLUTEN　·　1–4 JUGADORES</small>
+    <h1>Despacho<br />Sabores</h1>
     <input #name aria-label="Nombre" placeholder="Tu nombre" maxlength="12" />
     <div>
-      @for(r of ['Cocina','Sala'];track r){<button
+      @for(r of ['Cocina','Bachero','Sala','Barra'];track r){<button
         [class.soft]="role!==r"
         (click)="role=r"
       >

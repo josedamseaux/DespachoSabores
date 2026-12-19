@@ -1,6 +1,7 @@
 import { Component, signal, HostListener, OnDestroy } from "@angular/core";
 import { io } from "socket.io-client";
 import type { Game } from "phaser";
+export interface Item {name?:string;dirty?:string;lot?:string;ready?:boolean;prepared?:boolean}
 export interface Player {
   id: string;
   slot: number;
@@ -9,7 +10,7 @@ export interface Player {
   x: number;
   y: number;
   progress: number;
-  bag: string[];
+  bag: Item[];choice:string;lot:string;route:string[];cool:number;
   target?: number;
 }
 export interface Station {
@@ -23,7 +24,7 @@ export interface Station {
   item?: string;
   wait: number;
   limit: number;
-  dishes: number;
+  dishes: string[];
 }
 export interface State {
   players: Player[];
@@ -33,7 +34,7 @@ export interface State {
   wave: number;
   combo: number;
   rep: number;
-  plates: number;
+  clean:{plato:number;taza:number;vaso:number};sink:string[];wash:number;pass:Item[];stock:Record<string,number>;oven?:{name:string;wait:number};
   served: number;
   status: string;
 }
@@ -127,6 +128,7 @@ export class Turno implements OnDestroy {
         use: k("KeyE") || k("Space"),
         dash: key.startsWith("Shift"),
         swap: key === "KeyQ",
+        next:key==="KeyR",batch:key==="KeyB",discard:key==="KeyX",
       });
   }
   leave() {
