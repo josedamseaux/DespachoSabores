@@ -8,6 +8,7 @@ function run() {
   g.add("a", "Ana", "Sala");
   g.s.status = "play";
   g.step(0.05);
+  g.step(4);
   return g;
 }
 test("tomar comanda, preparar café, servir y lavar manualmente", () => {
@@ -185,4 +186,62 @@ test("tres platos se conservan y pasan de sala a cocina",()=>{
  p.y=480;service.act(s,p,o,{press:true},0);assert.equal(s.pass.length,3);assert.equal(p.bag.length,0);
  p.y=370;service.act(s,p,o,{press:true},0);assert.equal(p.bag.length,3);assert.equal(s.pass.length,0);
  service.act(s,p,{label:"Bacha"},{press:true},0);assert.equal(s.sink.length,3);assert.equal(p.bag.length,0);
+});
+
+test("entrada, llegada y cobro final",()=>{
+ const g=new Engine();g.add("a","Ana","Sala");g.s.status="play";g.step(.05);
+ const t=g.s.objects.find(o=>o.phase==="walking");
+ assert.ok(t.trip>0);g.step(t.trip+.01);assert.equal(t.phase,"ask");
+ const p=g.s.players[0];t.order=["Espresso","Espresso"];
+ for(let i=0;i<2;i++)p.bag.push({name:"Espresso",ready:true});
+ const tap=()=>service.act(g.s,p,t,{press:true},.05);
+ tap();tap();assert.equal(g.s.cash,0);tap();assert.equal(t.paid,g.s.cash);
+ assert.ok(t.paid>=6);
+});
+test("avería y reparación conservan vajilla y progreso",()=>{
+ const g=run(),s=g.s,p=s.players[0];s.sink=["taza"];s.wash=.3;
+ s.breakAt=0;p.x=220;p.y=124;g.input("a",{use:true});g.step(.05);
+ assert.ok(s.broken);assert.equal(s.wash,.3);
+ for(let i=0;i<60;i++)g.step(.05);
+ assert.ok(!s.broken);assert.deepEqual(s.sink,["taza"]);
+});
+function duo(){
+ const g=new Engine();g.add("a","Ana","Sala");g.add("b","Bea","Sala");
+ g.s.status="play";return g;
+}
+test("F entrega una sola vez y respeta capacidad y paredes",()=>{
+ const g=duo(),[a,b]=g.s.players;
+ a.dx=1;a.dy=0;a.bag=[{dirty:"vaso"},{dirty:"taza"}];
+ const toss=()=>{g.input("a",{toss:true});g.step(.05)};
+ toss();g.step(.05);assert.equal(b.bag.length,1);
+ b.bag.push({},{});toss();assert.equal(a.bag.length,1);
+ b.bag=[];a.x=b.x=600;b.y=370;a.dy=-1;a.dx=0;toss();
+ assert.equal(b.bag.length,0);assert.equal(a.bag.length,1);
+});
+test("empujón solo al acelerar y título al cerrar",()=>{
+ const g=duo(),[a,b]=g.s.players;b.x=a.x+33;
+ const start=b.x;g.input("a",{x:1});g.step(.05);assert.equal(b.x,start);
+ g.input("a",{x:1,dash:true});g.step(.05);assert.ok(b.x>start);
+ g.s.rep=0;g.step(.05);assert.ok(g.s.players.some(p=>p.title==="El manguangua"));
+});
+
+test("retirar el quemado antes de ocho segundos evita el fuego",()=>{
+ const g=run(),s=g.s;
+ s.oven.push({name:"Pan de cada día",wait:0,grace:5});
+ g.step(12);assert.ok(s.oven[0].burned && !s.fire);
+ service.act(s,s.players[0],{label:"Horno"},{press:true},.05);
+ g.step(3);assert.ok(!s.fire && !s.oven.length);
+});
+test("incendio compartido, daño y extintor sin duplicar la velocidad",()=>{
+ const g=duo(),s=g.s;
+ s.oven.push({name:"Pan de cada día",wait:0,grace:5});
+ g.step(13);assert.ok(s.fire);
+ for(const [i,p] of s.players.entries()){
+   p.x=640+i*55;p.y=124;g.input(p.id,{use:true});
+ }
+ for(let i=0;i<61;i++)g.step(.05);
+ assert.ok(s.fire);assert.equal(s.rep,95);
+ for(let i=0;i<19;i++)g.step(.05);
+ assert.ok(!s.fire);assert.equal(s.oven.length,0);
+ g.step(5);assert.equal(s.rep,95);
 });

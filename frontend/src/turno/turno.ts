@@ -24,6 +24,7 @@ export interface Player {
   route: string[];
   cool: number;
   target?: number;
+  title?: string;
   notice?: string;
   noticeUntil?: number;
 }
@@ -34,6 +35,8 @@ export interface Station {
   h: number;
   label: string;
   phase?: string;
+  style?:string; guest?:string; paid?:number; paidAt?:number;
+  path?:number[][]; trip?:number;
   order: string[];
   item?: string;
   wait: number;
@@ -57,6 +60,9 @@ export interface State {
   floor: { x: number; y: number; item: Item }[];
   spills: {x:number;y:number;work:number}[];
   rush: string;
+  fire:boolean; foam:number; sprayer?:string|null;
+  broken:boolean; repair:number;
+  flights:{x:number;y:number;tx:number;ty:number;to:string;item:Item;start:number}[];
   served: number;
   status: string;
 }
@@ -94,6 +100,8 @@ export class Turno implements OnDestroy {
     const old=this.state(); if (!old || old.status!=="play" || s.status!=="play") return;
     if(s.objects.some((o,i)=>o.phase==="ask" && old.objects[i]?.phase!=="ask")) this.sound([784,1047]);
     if(s.rush==="aviso" && old.rush!=="aviso") this.sound([440,550,660]);
+    if(s.fire && !old.fire) this.sound([880,440,880,440,880,440]);
+    if(!s.fire && old.fire) this.sound([523,659,784]);
     if(s.cash>old.cash) this.sound([880,1175,1568]);
     if(s.rep<old.rep) this.sound([330,220]);
     if(s.oven.filter(o=>o.burned).length>old.oven.filter(o=>o.burned).length) this.sound([220,440,220]);
@@ -203,6 +211,7 @@ export class Turno implements OnDestroy {
         y: k("KeyS") - k("KeyW"),
         use: k("KeyE") || k("Space"),
         dash: key.startsWith("Shift"),
+        toss: key === "KeyF",
         swap: key === "KeyQ",
         next: key === "KeyR",
         batch: key === "KeyB",

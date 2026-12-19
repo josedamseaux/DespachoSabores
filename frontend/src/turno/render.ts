@@ -148,6 +148,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
         text("Cerrada", x, y + 15, ink, 16);
       } else {
         const tag: Record<string, string> = {
+          walking:"Llegando",
           ask: "¡Comanda!",
           order: "Servir",
           dirty: "Recoger",
@@ -155,6 +156,13 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
           free: "Lista",
         };
         caption(x, y + 15, tag[phase] || "", phase === "dirty" ? red : teal);
+        if (phase==="ask" || phase==="order" || phase==="eat"){
+          const title=[o.guest,o.style].filter(Boolean).join(" · ");
+          const cx=Math.max(130,Math.min(870,x));
+          rect(cx-125,b-58,250,25,ink);
+          c.font="bold 17px Arial"; c.textAlign="center"; c.fillStyle=cream;
+          c.fillText(title,cx,b-39,242);
+        }
         if (["order", "ask", "eat"].includes(phase))
           person(x - 46, b - 1, colors[i % 4], false);
         if (["ask", "order"].includes(phase))
@@ -198,7 +206,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
           rect(x + dx - 35, b + 22, 52, 24, "#7ec9d1");
         }
         for (let j = 0; j < 4; j++) dish(x + 86, b + 43 - j * 5);
-        rect(a, b + h - 6, w * s.wash, 7, "#1a77a4");
+        rect(a, b + h - 6, w * (s.broken?s.repair:s.wash), 7, "#1a77a4");
       }
       if (l === "Hornillas") {
         rect(a + 6, b + 6, w - 12, h - 12, ink);
@@ -254,7 +262,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       caption(
         x,
         l === "Pase" ? y - 30 : b + h - 15,
-        l === "Bacha" ? l + " · " + s.sink.length : l === "Pase" ? l + " · " + s.pass.length + "/4" : l,
+        l === "Bacha" ? (s.broken?"Averiada · Mantén E":l + " · " + s.sink.length) : l === "Pase" ? l + " · " + s.pass.length + "/4" : l,
       );
     }
     if (me.target === i) {
@@ -330,6 +338,53 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     return "Preparar";
   }
   for (const v of s.spills || []) { c.fillStyle="#65b9cc88"; c.beginPath(); c.ellipse(v.x,v.y,27,15,0,0,Math.PI*2); c.fill(); }
+  // Entrada y recorrido por los pasillos libres del comedor.
+  rect(0,622,14,68,wood);
+  rect(0,628,10,56,teal);
+  for(const [i,o] of s.objects.entries()){
+    if(o.phase==="walking" && o.path && o.trip){
+      let left=(o.trip-o.wait)*185;
+      for(let j=1;j<o.path.length;j++){
+        const [x,y]=o.path[j-1], [ex,ey]=o.path[j];
+        const d=Math.hypot(ex-x,ey-y);
+        if(left<=d){
+          const t=left/d;
+          person(x+(ex-x)*t,y+(ey-y)*t+3*Math.sin(left*.15),colors[i%4],false);
+          break;
+        }
+        left-=d;
+      }
+    }
+    if(o.label==="Horno" && s.fire){
+      for(let j=0;j<13;j++){
+        const x=o.x-90+j*15;
+        const h=(33+14*Math.sin(s.time*9+j*4)+13*Math.cos(j*2))*(1-s.foam*.17);
+        for(let k=0;k<8;k++)
+          dot(x+Math.sin(k*.45+s.time*7+j)*k,61-h*k/7,15-k*1.7,k<4?"#f54418":"#ff8b16");
+        dot(x,59,9,"#ffe776");
+      }
+      if(s.sprayer){
+        const p=s.players.find(v=>v.id===s.sprayer);
+        if(p){
+          rect(p.x+12,p.y-17,13,24,"#b41f22");
+          rect(p.x+12,p.y-9,13,6,cream);
+          for(let j=0;j<32;j++){
+            const t=(s.time*2+j/32)%1;
+            dot((p.x+18)*(1-t)+(o.x+Math.sin(j*13)*68)*t,p.y-17+(65-p.y)*t,3+6*t,"#efffffda");
+          }
+        }
+      }
+    }
+    if(o.label==="Horno" && !s.fire) s.oven.forEach((v,j)=>{
+      const remaining=(v.grace??14)+v.wait;
+      if(remaining>4)return;
+      const count=v.burned?10:Math.ceil(1+(4-remaining)*2);
+      for(let k=0;k<count;k++){
+        const t=(s.time*.8+k*.37)%1;
+        dot(o.x-56+j*56+Math.sin(k*7+t*4)*10,60-52*t,4+10*t,v.burned?"#25232bb0":"#e6e1d693");
+      }
+    });
+  }
   for (const v of s.floor) icon(v.item,v.x,v.y);
   for (const p of [...s.players].sort(
     (a, b) => Number(a === me) - Number(b === me),
@@ -369,11 +424,26 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     }
     const progress =
       p.progress ||
-      (p === me && s.objects[p.target ?? -1]?.label === "Bacha" ? s.wash : 0);
+      (p === me && s.objects[p.target ?? -1]?.label === "Bacha" ? (s.broken?s.repair:s.wash) : 0);
     if (progress) {
       rect(x - 40, y + 21, 80, 14, ink);
       rect(x - 37, y + 24, 74 * progress, 8, mint);
     }
+  }
+  for(const f of s.flights){
+    const t=(s.time-f.start)/.32;
+    icon(f.item,f.x+(f.tx-f.x)*t,f.y+(f.ty-f.y)*t-65*Math.sin(Math.PI*t));
+  }
+  for(const o of s.objects){
+    if(o.paidAt===undefined || s.time-o.paidAt>1.3) continue;
+    const t=(s.time-o.paidAt)/1.3;
+    c.save(); c.globalAlpha=Math.min(1,(1-t)*4);
+    for(let i=-1;i<=1;i++){
+      const x=o.x+i*(22+18*t),y=o.y-30-t*85+Math.abs(i)*10;
+      dot(x,y,11,wood);dot(x,y,9,gold);text("€",x,y,ink,13);
+    }
+    caption(o.x,o.y-60-85*t,"+"+o.paid+" €",teal);
+    c.restore();
   }
   rect(1000, 0, 480, 960, "#102e30");
   function line(
@@ -409,7 +479,14 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
   if(s.rush!=="normal") line(s.rush==="aviso"?"¡Hora punta en breve!":s.rush==="punta"?"HORA PUNTA":"Descanso", 135, gold, 18, 1160,290);
   for (let i=0;i<3;i++) {
     const v=s.oven[i];
-    line(v ? v.name + " · " + (v.burned ? "Quemado" : v.wait>0 ? Math.ceil(v.wait)+" s" : "Listo · "+Math.max(0,Math.ceil((v.grace ?? 14)+v.wait))+" s") : "—", 170+i*38, v?.burned ? red : v && v.wait<=0 ? mint : cream, 23);
+    line(v ? v.name + " · " + (v.burned ? "Fuego en "+Math.max(0,Math.ceil(8+(v.grace??14)+v.wait))+" s" : v.wait>0 ? Math.ceil(v.wait)+" s" : "Listo · "+Math.max(0,Math.ceil((v.grace ?? 14)+v.wait))+" s") : "—", 170+i*38, v?.burned ? "#ff947d" : v && v.wait<=0 ? mint : cream, 23);
+  }
+  if(s.fire){
+    rect(1022,150,436,115,"#992f20");
+    line("¡INCENDIO EN EL HORNO!",183,"#fff4cd",28);
+    line("Mantén E en el horno · Extintor",218,cream,23);
+    rect(1031,235,414,15,ink);
+    rect(1031,235,414*s.foam/4,15,mint);
   }
   const a = me.bag[0];
   if (a) line("LLEVAS", 302, mint, 22);

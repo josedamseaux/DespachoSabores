@@ -4,7 +4,7 @@
   </header>
   <div id="board" [hidden]="state()?.status!=='play'"></div>
   @if(state();as s){ @if(s.status==='play'){
-  <footer>WASD · Mover　　 E · Usar　　 Shift · Impulso　　 X · Soltar <button (click)="toggleMusic()">{{music() ? "Silenciar música" : "Activar música"}}</button> <label>Vol. <input type="range" min="0" max="100" [value]="volume()" (input)="volume.set(+$any($event.target).value)" aria-label="Volumen música" /></label> <button (click)="toggleEffects()">{{effects() ? "Silenciar efectos" : "Activar efectos"}}</button></footer>
+  <footer>WASD · Mover　　 E · Usar　　 Shift · Impulso　　 X · Soltar　 F · Lanzar <button (click)="toggleMusic()">{{music() ? "Silenciar música" : "Activar música"}}</button> <label>Vol. <input type="range" min="0" max="100" [value]="volume()" (input)="volume.set(+$any($event.target).value)" aria-label="Volumen música" /></label> <button (click)="toggleEffects()">{{effects() ? "Silenciar efectos" : "Activar efectos"}}</button></footer>
   }@else{
   <section>
     @if(s.status==='over'){<small>FIN DEL TURNO</small>
@@ -15,7 +15,7 @@
     } @else{<small>CÓDIGO DE SALA</small>
     <h1>{{code()}}</h1>
     } @for(p of s.players;track p.id){
-    <p>{{p.name}} · {{p.role}} @if($first){★}</p>
+    <p>{{p.name}} · {{p.role}} @if(s.status==="over"){ — {{p.title}} } @if($first){★}</p>
     } @if(s.players[0]?.id===socket.id){<button (click)="socket.emit('start')">
       {{s.status==='over'?'Otra partida':'Abrir restaurante'}}</button
     >} @else{

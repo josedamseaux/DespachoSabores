@@ -5,6 +5,17 @@ const fail = (s, cost) => {
   s.rep = Math.max(0, s.rep - cost);
   s.combo = 0;
 };
+const guests = ["Tony Dente","La Fisulena","Agustin","El marido de Pampita","Alberto Fernandez","Milei","Crisitna fernandez","Damian","Paloma","Mica","Franquito"];
+const styles = ["Paciente","Con prisa","Generoso","Exigente"];
+function arrive(s,o) {
+  const available = guests.filter(n => !s.objects.some(t => t.guest === n));
+  o.guest = Math.random()<.28 ? available[Math.floor(Math.random()*available.length)] : "";
+  o.style = styles[Math.floor(Math.random()*styles.length)];
+  const lane = o.x<500 ? 262 : o.x<800 ? 515 : 763;
+  o.path = [[0,656],[lane,656],[lane,o.y-52],[o.x-46,o.y-52]];
+  o.phase="walking";
+  o.wait=o.trip=o.path.slice(1).reduce((d,[x,y],i)=>d+Math.abs(x-o.path[i][0])+Math.abs(y-o.path[i][1]),0)/185;
+}
 function customers(s, r, dt) {
   s.objects
     .filter((o) => o.phase)
@@ -18,8 +29,11 @@ function customers(s, r, dt) {
       switch (o.phase) {
         case "free":
           if (r.rush === "descanso") { o.wait = 5; break; }
+          arrive(s,o);
+          break;
+        case "walking":
           o.phase = "ask";
-          o.limit = o.wait = r.patience;
+          o.limit = o.wait = r.patience * (o.style==="Paciente"?1.4:o.style==="Con prisa"?.75:1);
           o.order = Array.from(
             { length: Math.random() < r.double ? 2 : 1 },
             () => r.menu[Math.floor(Math.random() * r.menu.length)],
@@ -28,8 +42,8 @@ function customers(s, r, dt) {
         case "ask":
         case "order":
         case "eat":
-          if (o.phase !== "eat") fail(s, 15);
-          o.phase = "dirty";
+          if (o.phase !== "eat") fail(s, o.style==="Exigente"?20:15);
+          o.phase = "dirty"; o.guest="";
           o.order = []; o.bill = 0;
           o.wait = 30;
           break;
@@ -38,8 +52,16 @@ function customers(s, r, dt) {
           o.wait = 30;
       }
     });
+  if(s.fire){
+    s.damage+=dt;
+    while(s.damage>=3){
+      fail(s,2);
+      s.damage-=3;
+    }
+  }
   for (const slot of s.oven) {
     slot.wait -= dt;
+    if(slot.wait <= -(slot.grace ?? 14)-8) s.fire=true;
     if (slot.wait <= -(slot.grace ?? 14) && !slot.burned) {
       slot.burned = true;
       fail(s, 3);
@@ -72,11 +94,15 @@ function table(s, p, o, room) {
   o.dishes.push(food.dish);
   o.bill = (o.bill || 0) + food.price;
   if (!o.order.length) {
-    s.cash += o.bill; o.bill = 0;
+    const before=s.cash;
+    s.cash += o.bill + (o.style==="Generoso"?4:o.style==="Con prisa"?2:0); o.bill = 0;
     const fast = o.wait > o.limit * 0.55;
     s.combo = Math.min(4, s.combo + 1);
     s.cash += (fast ? 2 : 1) * s.combo;
     s.rep = Math.min(100, s.rep + (fast ? 5 : 2));
+    o.paid=s.cash-before;
+    o.paidAt=s.time;
+    p.served++;
     s.served++;
     o.phase = "eat";
     o.wait = 5;
@@ -126,6 +152,18 @@ function act(s, p, o, k, dt) {
     return;
   }
   if (o.label === "Bacha") {
+    if(s.broken){
+      if(k.use && !s.washer){
+        s.washer=p.id;
+        s.repair=Math.min(1,s.repair+dt/3);
+        if(s.repair>=1){
+          s.broken=false;
+          s.repair=0;
+          s.breakAt=s.time+110+Math.random()*90;
+        }
+      }
+      return;
+    }
     wash(s, p, k, dt);
     return;
   }
@@ -156,7 +194,21 @@ function act(s, p, o, k, dt) {
     return;
   }
   if (o.label === "Horno") {
+    if(s.fire){
+      if(k.use && !s.sprayer){
+        s.sprayer=p.id;
+        s.foam+=dt;
+        if(s.foam>=3.999999){
+          s.oven=s.oven.filter(v=>!v.burned);
+          s.fire=false;
+          s.foam=s.damage=0;
+        }
+      }
+      return;
+    }
     if (!k.press) return;
+    const burnt=s.oven.findIndex(v=>v.burned);
+    if(burnt>=0){s.oven.splice(burnt,1);return;}
     if (a && (a.prepared && a.lot || !a.ready && menu[a.name]?.path[a.step] === "Horno")) {
       if (s.oven.length < 3) {
         const [duration,grace]=a.lot?[15,14]:(cooking[a.name]||[8,5]);
@@ -167,7 +219,6 @@ function act(s, p, o, k, dt) {
     const i = s.oven.findIndex(v => v.burned || v.wait <= 0);
     if (i < 0) { warn(s,p,"Horno: aún no está listo"); return; }
     const v = s.oven[i];
-    if (v.burned) { s.oven.splice(i, 1); return; }
     if (v.item.lot) s.stock[v.name] += batches[v.name][1];
     else {
       const dish = menu[v.name].dish;

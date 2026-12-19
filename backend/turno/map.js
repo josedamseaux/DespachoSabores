@@ -76,6 +76,20 @@ function move(s, p, k, dt) {
   for (let i = 0; i < steps; i++)
     for (const a of ["x", "y"]) {
       const q = { ...p, [a]: p[a] + (k[a] * speed) / steps };
+      if (p.cool>1.45 && k[a] && !s.objects.some(o=>distance(q,o)<16)) {
+        const hit=s.players.find(o=>o!==p && Math.hypot(o.x-q.x,o.y-q.y)<32);
+        if(hit){
+          for(let j=0;j<6;j++){
+            const dest={...hit,[a]:hit[a]+k[a]*5};
+            if(dest.x<17||dest.x>width-17||dest.y<17||dest.y>height-17||
+              s.objects.some(o=>distance(dest,o)<16)||
+              [...s.players,...(s.floor||[])].some(o=>o!==hit&&Math.hypot(o.x-dest.x,o.y-dest.y)<32)) break;
+            hit[a]=dest[a];
+            if(!j) p.pushes++;
+          }
+          p.cool=1.44;
+        }
+      }
       if (
         q.x >= 17 &&
         q.x <= width - 17 &&
