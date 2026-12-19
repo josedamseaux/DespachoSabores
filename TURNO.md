@@ -1,23 +1,27 @@
-# DespachoSabores · Turno de mañana
+# Despacho Sabores · Servicio sin gluten
 
-Desde la carpeta de la rama, usa `npm --prefix frontend run build` y luego `npm --prefix backend start`. Abre http://localhost:3000 en varias pestañas. En desarrollo puedes levantar además `npm --prefix frontend start` en otra terminal y jugar desde http://localhost:4200. Una partida necesita un único proceso Node. Al reiniciarlo se pierden las salas.
+## Cómo jugar
 
-Crea sala, comparte el código y espera a tus compañeros antes de abrir. La estrella señala al anfitrión. La incorporación se cierra durante la partida. Si el anfitrión sale, el siguiente toma el relevo. Sin reconexión automática. Para jugar en distintas redes queda pendiente publicar el servidor.
+Con el servidor iniciado abre http://localhost:3000. Crea una sala y comparte el código con otras pestañas o jugadores conectados al mismo servidor. Pulsa Abrir restaurante cuando estéis todos. La estrella identifica al anfitrión. Si se desconecta, le sustituye otro jugador. Sin reconexión durante el turno. Una sola instancia de Node mantiene salas temporales. Los datos se pierden al reiniciar. El código de sala no es autenticación. Para jugar por internet falta desplegar el servidor.
 
-WASD mueve, Shift impulsa, Q intercambia los objetos de Sala. Pulsa E junto al borde amarillo para tomar comanda, recoger, entregar o limpiar. Suelta y vuelve a pulsar para cada paso. Mantén E para preparar y lavar. No necesitas tomar vajilla antes de cocinar. Café se sirve directamente o se completa en Leche. Pan va a Tostar, Hojas a Cortar. Pase permite dejar objetos a un compañero. Basura descarta el contenido pero hay que lavar la vajilla. Si una mesa dejó dos platos, retira ambos.
+- WASD y Shift para desplazarse. Acércate hasta ver el borde amarillo. Con E o espacio tomas la comanda, recoges y entregas. Suelta y vuelve a pulsar para cada paso. Mantén E para preparar, cocinar o lavar.
+- R cambia el producto seleccionado entre comandas abiertas. Si faltan ingredientes los recoges juntos en la heladera pulsando E. Sigue las estaciones del panel. Para bebidas y tortas empieza directamente en barra. Cada comensal recibe la receta elegida, sin opción de sustituir componentes.
+- Q rota la bandeja. X descarta la primera preparación y deja la vajilla sucia si ya estaba emplatada. Al entregar en mesa se busca automáticamente el primer producto correcto.
+- El pase acepta hasta tres platos terminados por el lado de cocina. Se recogen en orden desde la sala. También puedes llevarlos tú mismo por la puerta. Las mesas sucias se vacían con una pulsación por pieza. Lleva la vajilla por la puerta izquierda y pulsa E junto a la bacha por cada pieza. Para lavar mantén E. El progreso se conserva y solo lava una persona a la vez.
+- B selecciona la producción de tartas saladas o moussaka. Pulsa E en Depósito con una mano libre. Mantén E en Preparación, pulsa E en Horno, vuelve al cabo de 15 segundos y pulsa E. Tienes 14 segundos para retirar el lote antes de que se queme. Se guarda automáticamente en la heladera. El horno ocupado bloquea otros usos. El resto de ingredientes es ilimitado.
+- Cocina prepara un 30 % más rápido. Bachero lava un 40 % más rápido y prepara un 15 % más rápido. Sala se mueve un 20 % más rápido. Barra prepara bebidas y tortas un 30 % más rápido. Sala y Barra llevan dos objetos. Todos pueden hacer todas las tareas.
+- La ronda cambia cada tres minutos hasta el minuto 21. Con cuatro jugadores se abren las siete mesas. Para equipos pequeños se reduce el número de mesas y aumenta la paciencia. A cero de reputación termina el servicio. Abandono −15, fallo de entrega −5, cada 30 segundos sin limpiar −5, lote quemado −3. Una mesa completada devuelve 2 o 5.
 
-Sala lleva dos objetos, se mueve más rápido y prepara bebidas y lava con bonificación. Cocina prepara comida más rápido. Todos pueden hacerlo todo. Las rondas cambian cada 90 s hasta abrir 6 mesas para cuatro. Los pedidos dobles comienzan a los 180 s. Abandonos restan 15, servicio erróneo y cada 30 s sin limpiar restan 5. Con 0 de reputación termina el turno.
+## Desarrollo
 
-## Extensiones y pruebas
+En la carpeta nueva ejecuta npm --prefix backend start. Para editar Angular en vivo usa una segunda terminal con npm --prefix frontend start y entra desde http://localhost:4200. Para actualizar la versión servida en el puerto 3000 usa npm --prefix frontend run build. Desde un clon fresco instala primero con npm --prefix backend ci y npm --prefix frontend ci.
 
-- backend/turno/map.js define posiciones y dimensiones. engine.js procesa los controles cada 50 ms. Añade recetas en recipes y precios en prices. Actualiza la carta del modo y la ayuda visual.
-- survival.js exporta rules(tiempo,jugadores) y finished(estado). Para campaña crea otro módulo con esas dos funciones e inyéctalo con new Engine(modo) al crear sala. Quedan por implementar selector, niveles, estrellas y persistencia.
-- frontend/src/turno separa Angular, estilos y render Phaser. El componente de bienvenida queda inactivo.
-- Pruebas desde la raíz con node --test backend/turno/turno.test.js y, con el servidor en el puerto 3000, node frontend/smoke.cjs.
-- Para un clon nuevo ejecuta npm --prefix backend ci y npm --prefix frontend ci antes de compilar.
+- backend/turno/map.js define posiciones y colisiones. menu.js contiene productos y rutas. service.js controla servicio, lavado y tandas. survival.js aporta reglas al constructor de Engine. Un modo de campaña podrá reemplazar rules y finished. Quedan por desarrollar niveles, selector, objetivos y persistencia.
+- frontend/src/turno contiene la interfaz Angular y la escena Phaser. El dibujo de las estaciones es independiente de las colisiones. Los elementos decorativos no bloquean el paso.
+- Ejecuta node --test backend/turno/map.test.js backend/turno/turno.test.js para probar las reglas. Con el servidor en el puerto 3000 ejecuta node frontend/smoke.cjs para probar cuatro clientes y un quinto rechazado.
 
-## Git
+## Historial y recuperación
 
-El instalador crea un worktree junto al proyecto. La carpeta original permanece en main. No muevas la carpeta vinculada a mano. Para recuperar una versión sin descartar cambios usa git worktree add -b fix/recuperar ../DespachoSabores-rescate ds/turno-v1 y reinstala dependencias allí. Para deshacer cambios ya compartidos usa git revert seguido del SHA en una rama de corrección. Revisa git status y git log --oneline --decorate antes de cada cambio. Para publicar solo la rama usa git push -u origin feature/supervivencia desde la nueva carpeta y revisa el diff antes de fusionar.
+La carpeta original sigue en main. La carpeta vecina DespachoSabores-restaurante está vinculada al mismo repositorio con git worktree. No borres ni muevas a mano ninguna de ellas. Comprueba git worktree list y git log --graph --oneline --decorate. Las etiquetas ds/base-v2 y ds/restaurante-v2 marcan el antes y el después. Usa git switch -c feature/tu-cambio desde develop para futuras modificaciones. Para probar una versión anterior sin destruir nada ejecuta git worktree add -b fix/rescate ../DespachoSabores-rescate ds/restaurante-v2 y reinstala las dependencias allí. Para la base usa ds/base-v2, que aún no contiene el juego. La carpeta original ya está en esa base si no has hecho cambios.
 
-Si falla npm, la carpeta original sigue intacta. Revisa git status en la nueva y reanuda los pasos de instalación pendientes en instalar.cjs. Si git am indica conflicto usa git am --abort en la carpeta nueva. El instalador no sobrescribe ramas, etiquetas ni carpetas existentes.
+Para publicar la rama cuando quieras usa git push -u origin develop y revisa sus cambios antes de fusionarla con main. Las etiquetas son locales salvo que las publiques. No hay despliegue automático incluido.

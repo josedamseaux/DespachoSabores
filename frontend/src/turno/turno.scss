@@ -71,9 +71,37 @@ footer {
 #board {
   aspect-ratio: 1480/960;
 }
-main:not(.playing){width:100%;min-height:100vh;background:linear-gradient(90deg,#10292bfd 3%,#112a29cf 31%,#09211c08 82%),url('/despacho.png') no-repeat center right/auto 100vh;padding:0 6vw;box-sizing:border-box}
-main:not(.playing) section{margin:4vh 0}
-section div{flex-wrap:wrap;gap:4px 10px}
-section div>*{flex:1 0 42%}
-section div button{padding:10px}
-@media(max-height:700px){section{padding:14px}h1{font-size:36px;margin:6px}header{padding:7px}}
+main:not(.playing) {
+  width: 100%;
+  min-height: 100vh;
+  background:
+    linear-gradient(90deg, #10292bfd 3%, #112a29cf 31%, #09211c08 82%),
+    url("/despacho.png") no-repeat center right/auto 100vh;
+  padding: 0 6vw;
+  box-sizing: border-box;
+}
+main:not(.playing) section {
+  margin: 4vh 0;
+}
+section div {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+section div > * {
+  flex: 1 0 42%;
+}
+section div button {
+  padding: 10px;
+}
+@media (max-height: 700px) {
+  section {
+    padding: 14px;
+  }
+  h1 {
+    font-size: 36px;
+    margin: 6px;
+  }
+  header {
+    padding: 7px;
+  }
+}

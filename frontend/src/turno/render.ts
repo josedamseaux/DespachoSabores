@@ -58,122 +58,329 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       rect(x - 16, y - 30, 32, 6, cream);
     }
   }
- const me=s.players.find(p=>p.id===id)!
- if(!me)return
- function dot(x:number,y:number,r:number,color:string){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
- function card(x:number,y:number,w:number,h:number,bg:string){
- rect(x+3,y+8,w,h,'#33201748');rect(x-2,y-2,w+4,h+4,ink);rect(x,y,w,h,bg)
- rect(x,y,w,4,'#ffffff65');rect(x,y+h-6,w,6,'#442d2244')
- }
- const wood='#a65c35',teal='#155950',red='#b4442b'
- rect(0,0,1000,960,'#e1ae78')
- for(let y=0;y<440;y+=40)for(let x=0;x<1000;x+=40){
- rect(x,y,40,40,(x+y)%80?'#b8d7bf':'#93bcab')
- rect(x,y,40,2,'#ffffff50');rect(x,y,2,40,'#ffffff40')
- }
- for(let y=440;y<960;y+=26)for(let x=-((y*7)%156);x<1000;x+=156){
- rect(x,y,155,25,(x+y)%3?'#dda16a':'#e9ad74')
- rect(x,y,156,2,'#ffcb8d');rect(x+15,y+9,86,2,'#bd79443b');rect(x+62,y+16,72,2,'#ab623129')
- }
- rect(0,0,1000,960,'#ffffff04')
- for(const [x,y,w,h] of [[0,0,7,960],[993,0,7,960],[0,953,1000,7]])rect(x,y,w,h,wood)
- function plant(x:number,y:number){
- dot(x,y,20,wood);dot(x,y,17,'#513722')
- for(let i=0;i<8;i++)dot(x+Math.sin(i*2.4)*12,y+Math.cos(i*2.4)*12,8,i%2?'#367452':'#94ad47')
- dot(x,y,8,'#bcce60')
- }
- plant(952,44);plant(952,146);plant(52,913);plant(950,592)
- const caption=(x:number,y:number,t:string,bg=ink)=>{const w=cMeasure(t,18)+20;rect(x-w/2,y-13,w,26,bg);text(t,x,y,cream,18)}
- function cMeasure(t:string,z:number){c.font='bold '+z+'px Arial';return c.measureText(t).width}
- function dish(x:number,y:number){dot(x,y,16,'#a3afa7');dot(x,y-3,16,'#fffdf3');dot(x,y-3,11,'#ebdfce')}
- s.objects.forEach((o,i)=>{
- const {x,y,w,h,label:l,phase}=o,a=x-w/2,b=y-h/2
- if(phase){
- for(const dx of [-51,51]){card(x+dx-17,b-14,34,19,wood);card(x+dx-17,b+h-5,34,19,wood)}
- card(a,b,w,h,'#fbedbe')
- rect(a+14,b,22,h,'#d47d47');rect(a+w-36,b,22,h,'#d47d47')
- for(const dx of [-52,52])dish(x+dx,y)
- text(l,x,y-9,ink,18)
- if(phase==='closed'){rect(a-4,b-20,w+8,h+45,'#ba81416e');text('Cerrada',x,y+15,ink,16)}
- else{
- const tag:Record<string,string>={ask:'¡Comanda!',order:'Servir',dirty:'Recoger',eat:'Comiendo',free:'Lista'}
- caption(x,y+15,tag[phase]||'',phase==='dirty'?red:teal)
- if(['order','ask','eat'].includes(phase))person(x-46,b-1,colors[i%4],false)
- if(['ask','order'].includes(phase))rect(a,b+h-5,w*o.wait/o.limit,7,o.wait/o.limit<.3?'#e34226':'#1b8861')
- }
- }else if(l==='Pared'){
- rect(a,b,w,h,teal);rect(a,b,w,7,wood)
- for(let j=0;j<w;j+=30)rect(a+j,b,2,h,'#123836')
- }else{
- card(a,b,w,h,['Preparación','Pase','Tortas','Bebidas','Depósito'].includes(l)?'#bd7950':'#b2c4bf')
- if(l==='Depósito'){
- for(let j=0;j<3;j++){rect(a+4,b+j*51+4,w-8,43,'#663c29')
- for(let r=0;r<3;r++){const u=a+9+r*30,v=b+j*51+13;rect(u,v,23,30,[cream,gold,mint][(r+j)%3]);rect(u,v,23,5,red);rect(u+4,v+10,15,10,cream)}}
- }
- if(l==='Bacha'){
- for(const dx of [-66,12]){card(x+dx-42,b+9,68,46,'#417d83');rect(x+dx-35,b+22,52,24,'#7ec9d1')}
- for(let j=0;j<4;j++)dish(x+86,b+43-j*5)
- rect(a,b+h-6,w*s.wash,7,'#1a77a4')
- }
- if(l==='Hornillas'){
- rect(a+6,b+6,w-12,h-12,ink)
- for(const dx of [-56,0,56]){dot(x+dx,b+31,21,'#518bad');dot(x+dx,b+31,15,'#142d37');dot(x+dx,b+31,9,'#667474')}
- }
- if(l==='Horno'||l==='Heladera'){
- rect(a+7,b+8,w-14,h-16,l==='Horno'?'#57392b':'#819da3')
- if(l==='Horno')for(const dx of [-56,0,56]){dot(x+dx,b+32,16,gold);rect(x+dx-12,b+24,24,4,wood)}
- else for(let j=1;j<=3;j++){rect(a+j*62,b+8,3,h-16,ink);rect(a+j*62+6,b+18,5,22,cream)}
- }
- if(l==='Preparación'){
- rect(a+6,b+5,w-12,h-15,'#f3d9b3');card(a+27,b+60,85,69,'#d69856')
- for(let j=0;j<6;j++)dot(x-46+j*18,b+30,12,j%2?'#578649':'#cb4928')
- rect(x-24,y-12,51,13,cream);rect(x+16,y-12,21,8,ink)
- }
- if(l==='Pase')for(let j=0;j<s.pass.length;j++)dish(a+26+j*52,y)
- if(l==='Cafetera'){rect(a+8,b+6,w-16,24,ink);for(let j=0;j<3;j++){rect(a+28+j*41,b+15,21,14,cream);dot(a+38+j*41,b+9,4,gold)}}
- if(l==='Tortas'||l==='Bebidas')for(let j=0;j<6;j++){
- const u=a+29+j*40;rect(u-12,b+7,24,22,[red,cream,gold,mint][j%4]);rect(u-12,b+13,24,4,cream);dot(u,b+6,5,l==='Tortas'?red:teal)
- }
- caption(x,l==='Pase'?y-30:b+h-15,l==='Bacha'?l+' · '+s.sink.length:l)
- }
- if(me.target===i){c.lineWidth=5;c.strokeStyle='#fffb69';c.strokeRect(a-3,b-3,w+6,h+6)}
- })
- function item(a:Item){return a.dirty?'Sucio · '+a.dirty:a.lot?'Lote · '+a.lot:a.name||''}
- for(const p of s.players){
- const {x,y}=p
- person(x,y,colors[p.slot],p.role==='Cocina'||p.role==='Bachero')
- caption(Math.min(922,Math.max(78,x)),Math.max(14,y-50),p.name,p===me?teal:ink)
- if(p===me)rect(x-20,y+19,40,5,'#ffff65')
- if(p.progress)rect(x-24,y+25,48*p.progress,6,mint)
- }
- rect(1000,0,480,960,'#112f30')
- const line=(t:string,y:number,color=cream,size=21)=>{
- c.textAlign='left';c.fillStyle=color;c.font='bold '+size+'px Arial';c.fillText(t,1026,y,426)
- }
- line('TURNO   '+Math.floor(s.time/60)+':'+String(Math.floor(s.time%60)).padStart(2,'0')+'     RONDA '+s.wave+'     '+s.cash+' €',40,gold,26)
- line('Reputación '+s.rep+'    ·    Racha ×'+s.combo+'    ·    Mesas '+s.served,76)
- rect(1026,90,425,8,'#314f4a');rect(1026,90,s.rep*4.25,8,mint)
- line('COMANDAS     /     R para cambiar',135,mint,19)
- let y=168
- for(const t of s.objects.filter(o=>o.phase==='order'||o.phase==='ask')){
- const order=t.phase==='ask'?['Tomar comanda']:t.order
- for(const [i,n] of order.entries()){
- const chosen=me.choice===n
- line((i?'      ':t.label.slice(-1)+'   ')+(chosen?'› ':'')+n,y,chosen?gold:cream,21)
- y+=23
- }}
- if(y===168)line('Espera a que se sienten.',y,cream,19)
- if(y<340){line('EQUIPO',357,mint,18);s.players.forEach((p,i)=>line(p.name+' · '+p.role+'   '+(p.bag[0]?item(p.bag[0]):''),384+i*26,colors[p.slot],19))}
- rect(1014,486,452,230,'#204645')
- line(me.role.toUpperCase()+'     /     '+(s.objects[me.target??-1]?.label||'En tránsito'),516,mint,20)
- line('Pedido   '+(me.choice||'—'),551,gold)
- line('Mano   '+(me.bag[0]?item(me.bag[0]):'Libre'),583)
- line('Bandeja   '+(me.bag[1]?item(me.bag[1]):'—'),612)
- line(me.route.join(' → ')||'E en una mesa para tomar nota',648,gold,21)
- line('Pase   '+(s.pass.map(item).join(' · ')||'Vacío'),693,cream,19)
- line('VAJILLA    /    '+s.sink.length+' en bacha',754,mint,19)
- line(s.clean.plato+' platos     '+s.clean.taza+' tazas     '+s.clean.vaso+' vasos',784)
- line('LOTES    /    B para cambiar',826,mint,19)
- for(const [i,[name,count]] of Object.entries(s.stock).entries())line((me.lot===name?'› ':'  ')+name+'   ×'+count,855+i*27,me.lot===name?gold:cream,19)
- line(s.oven?(s.oven.wait>0?'Horno · '+Math.ceil(s.oven.wait)+' s':'¡Retira el lote con E!'):'Depósito → Preparación → Horno',943,gold,19)
+  const me = s.players.find((p) => p.id === id)!;
+  if (!me) return;
+  function dot(x: number, y: number, r: number, color: string) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  function card(x: number, y: number, w: number, h: number, bg: string) {
+    rect(x + 3, y + 8, w, h, "#33201748");
+    rect(x - 2, y - 2, w + 4, h + 4, ink);
+    rect(x, y, w, h, bg);
+    rect(x, y, w, 4, "#ffffff65");
+    rect(x, y + h - 6, w, 6, "#442d2244");
+  }
+  const wood = "#a65c35",
+    teal = "#155950",
+    red = "#b4442b";
+  rect(0, 0, 1000, 960, "#e1ae78");
+  for (let y = 0; y < 440; y += 40)
+    for (let x = 0; x < 1000; x += 40) {
+      rect(x, y, 40, 40, (x + y) % 80 ? "#b8d7bf" : "#93bcab");
+      rect(x, y, 40, 2, "#ffffff50");
+      rect(x, y, 2, 40, "#ffffff40");
+    }
+  for (let y = 440; y < 960; y += 26)
+    for (let x = -((y * 7) % 156); x < 1000; x += 156) {
+      rect(x, y, 155, 25, (x + y) % 3 ? "#dda16a" : "#e9ad74");
+      rect(x, y, 156, 2, "#ffcb8d");
+      rect(x + 15, y + 9, 86, 2, "#bd79443b");
+      rect(x + 62, y + 16, 72, 2, "#ab623129");
+    }
+  rect(0, 0, 1000, 960, "#ffffff04");
+  for (const [x, y, w, h] of [
+    [0, 0, 7, 960],
+    [993, 0, 7, 960],
+    [0, 953, 1000, 7],
+  ])
+    rect(x, y, w, h, wood);
+  function plant(x: number, y: number) {
+    dot(x, y, 20, wood);
+    dot(x, y, 17, "#513722");
+    for (let i = 0; i < 8; i++)
+      dot(
+        x + Math.sin(i * 2.4) * 12,
+        y + Math.cos(i * 2.4) * 12,
+        8,
+        i % 2 ? "#367452" : "#94ad47",
+      );
+    dot(x, y, 8, "#bcce60");
+  }
+  plant(952, 44);
+  plant(952, 146);
+  plant(52, 913);
+  plant(950, 592);
+  const caption = (x: number, y: number, t: string, bg = ink) => {
+    const w = cMeasure(t, 18) + 20;
+    rect(x - w / 2, y - 13, w, 26, bg);
+    text(t, x, y, cream, 18);
+  };
+  function cMeasure(t: string, z: number) {
+    c.font = "bold " + z + "px Arial";
+    return c.measureText(t).width;
+  }
+  function dish(x: number, y: number) {
+    dot(x, y, 16, "#a3afa7");
+    dot(x, y - 3, 16, "#fffdf3");
+    dot(x, y - 3, 11, "#ebdfce");
+  }
+  s.objects.forEach((o, i) => {
+    const { x, y, w, h, label: l, phase } = o,
+      a = x - w / 2,
+      b = y - h / 2;
+    if (phase) {
+      for (const dx of [-51, 51]) {
+        card(x + dx - 17, b - 14, 34, 19, wood);
+        card(x + dx - 17, b + h - 5, 34, 19, wood);
+      }
+      card(a, b, w, h, "#fbedbe");
+      rect(a + 14, b, 22, h, "#d47d47");
+      rect(a + w - 36, b, 22, h, "#d47d47");
+      for (const dx of [-52, 52]) dish(x + dx, y);
+      text(l, x, y - 9, ink, 18);
+      if (phase === "closed") {
+        rect(a - 4, b - 20, w + 8, h + 45, "#ba81416e");
+        text("Cerrada", x, y + 15, ink, 16);
+      } else {
+        const tag: Record<string, string> = {
+          ask: "¡Comanda!",
+          order: "Servir",
+          dirty: "Recoger",
+          eat: "Comiendo",
+          free: "Lista",
+        };
+        caption(x, y + 15, tag[phase] || "", phase === "dirty" ? red : teal);
+        if (["order", "ask", "eat"].includes(phase))
+          person(x - 46, b - 1, colors[i % 4], false);
+        if (["ask", "order"].includes(phase))
+          rect(
+            a,
+            b + h - 5,
+            (w * o.wait) / o.limit,
+            7,
+            o.wait / o.limit < 0.3 ? "#e34226" : "#1b8861",
+          );
+      }
+    } else if (l === "Pared") {
+      rect(a, b, w, h, teal);
+      rect(a, b, w, 7, wood);
+      for (let j = 0; j < w; j += 30) rect(a + j, b, 2, h, "#123836");
+    } else {
+      card(
+        a,
+        b,
+        w,
+        h,
+        ["Preparación", "Pase", "Tortas", "Bebidas", "Depósito"].includes(l)
+          ? "#bd7950"
+          : "#b2c4bf",
+      );
+      if (l === "Depósito") {
+        for (let j = 0; j < 3; j++) {
+          rect(a + 4, b + j * 51 + 4, w - 8, 43, "#663c29");
+          for (let r = 0; r < 3; r++) {
+            const u = a + 9 + r * 30,
+              v = b + j * 51 + 13;
+            rect(u, v, 23, 30, [cream, gold, mint][(r + j) % 3]);
+            rect(u, v, 23, 5, red);
+            rect(u + 4, v + 10, 15, 10, cream);
+          }
+        }
+      }
+      if (l === "Bacha") {
+        for (const dx of [-66, 12]) {
+          card(x + dx - 42, b + 9, 68, 46, "#417d83");
+          rect(x + dx - 35, b + 22, 52, 24, "#7ec9d1");
+        }
+        for (let j = 0; j < 4; j++) dish(x + 86, b + 43 - j * 5);
+        rect(a, b + h - 6, w * s.wash, 7, "#1a77a4");
+      }
+      if (l === "Hornillas") {
+        rect(a + 6, b + 6, w - 12, h - 12, ink);
+        for (const dx of [-56, 0, 56]) {
+          dot(x + dx, b + 31, 21, "#518bad");
+          dot(x + dx, b + 31, 15, "#142d37");
+          dot(x + dx, b + 31, 9, "#667474");
+        }
+      }
+      if (l === "Horno" || l === "Heladera") {
+        rect(
+          a + 7,
+          b + 8,
+          w - 14,
+          h - 16,
+          l === "Horno" ? "#57392b" : "#819da3",
+        );
+        if (l === "Horno")
+          for (const dx of [-56, 0, 56]) {
+            dot(x + dx, b + 32, 16, gold);
+            rect(x + dx - 12, b + 24, 24, 4, wood);
+          }
+        else
+          for (let j = 1; j <= 3; j++) {
+            rect(a + j * 62, b + 8, 3, h - 16, ink);
+            rect(a + j * 62 + 6, b + 18, 5, 22, cream);
+          }
+      }
+      if (l === "Preparación") {
+        rect(a + 6, b + 5, w - 12, h - 15, "#f3d9b3");
+        card(a + 27, b + 60, 85, 69, "#d69856");
+        for (let j = 0; j < 6; j++)
+          dot(x - 46 + j * 18, b + 30, 12, j % 2 ? "#578649" : "#cb4928");
+        rect(x - 24, y - 12, 51, 13, cream);
+        rect(x + 16, y - 12, 21, 8, ink);
+      }
+      if (l === "Pase")
+        for (let j = 0; j < s.pass.length; j++) dish(a + 26 + j * 52, y);
+      if (l === "Cafetera") {
+        rect(a + 8, b + 6, w - 16, 24, ink);
+        for (let j = 0; j < 3; j++) {
+          rect(a + 28 + j * 41, b + 15, 21, 14, cream);
+          dot(a + 38 + j * 41, b + 9, 4, gold);
+        }
+      }
+      if (l === "Tortas" || l === "Bebidas")
+        for (let j = 0; j < 6; j++) {
+          const u = a + 29 + j * 40;
+          rect(u - 12, b + 7, 24, 22, [red, cream, gold, mint][j % 4]);
+          rect(u - 12, b + 13, 24, 4, cream);
+          dot(u, b + 6, 5, l === "Tortas" ? red : teal);
+        }
+      caption(
+        x,
+        l === "Pase" ? y - 30 : b + h - 15,
+        l === "Bacha" ? l + " · " + s.sink.length : l,
+      );
+    }
+    if (me.target === i) {
+      c.lineWidth = 5;
+      c.strokeStyle = "#fffb69";
+      c.strokeRect(a - 3, b - 3, w + 6, h + 6);
+    }
+  });
+  function item(a: Item) {
+    return a.dirty
+      ? "Sucio · " + a.dirty
+      : a.lot
+        ? "Lote · " + a.lot
+        : a.name || "";
+  }
+  for (const p of s.players) {
+    const { x, y } = p;
+    person(x, y, colors[p.slot], p.role === "Cocina" || p.role === "Bachero");
+    caption(
+      Math.min(922, Math.max(78, x)),
+      Math.max(14, y - 50),
+      p.name,
+      p === me ? teal : ink,
+    );
+    if (p === me) rect(x - 20, y + 19, 40, 5, "#ffff65");
+    if (p.progress) rect(x - 24, y + 25, 48 * p.progress, 6, mint);
+  }
+  rect(1000, 0, 480, 960, "#112f30");
+  const line = (t: string, y: number, color = cream, size = 21) => {
+    c.textAlign = "left";
+    c.fillStyle = color;
+    c.font = "bold " + size + "px Arial";
+    c.fillText(t, 1026, y, 426);
+  };
+  line(
+    "TURNO   " +
+      Math.floor(s.time / 60) +
+      ":" +
+      String(Math.floor(s.time % 60)).padStart(2, "0") +
+      "     RONDA " +
+      s.wave +
+      "     " +
+      s.cash +
+      " €",
+    40,
+    gold,
+    26,
+  );
+  line(
+    "Reputación " +
+      s.rep +
+      "    ·    Racha ×" +
+      s.combo +
+      "    ·    Mesas " +
+      s.served,
+    76,
+  );
+  rect(1026, 90, 425, 8, "#314f4a");
+  rect(1026, 90, s.rep * 4.25, 8, mint);
+  line("COMANDAS     /     R para cambiar", 135, mint, 19);
+  let y = 168;
+  for (const t of s.objects.filter(
+    (o) => o.phase === "order" || o.phase === "ask",
+  )) {
+    const order = t.phase === "ask" ? ["Tomar comanda"] : t.order;
+    for (const [i, n] of order.entries()) {
+      const chosen = me.choice === n;
+      line(
+        (i ? "      " : t.label.slice(-1) + "   ") + (chosen ? "› " : "") + n,
+        y,
+        chosen ? gold : cream,
+        21,
+      );
+      y += 23;
+    }
+  }
+  if (y === 168) line("Espera a que se sienten.", y, cream, 19);
+  if (y < 340) {
+    line("EQUIPO", 357, mint, 18);
+    s.players.forEach((p, i) =>
+      line(
+        p.name + " · " + p.role + "   " + (p.bag[0] ? item(p.bag[0]) : ""),
+        384 + i * 26,
+        colors[p.slot],
+        19,
+      ),
+    );
+  }
+  rect(1014, 486, 452, 230, "#204645");
+  line(
+    me.role.toUpperCase() +
+      "     /     " +
+      (s.objects[me.target ?? -1]?.label || "En tránsito"),
+    516,
+    mint,
+    20,
+  );
+  line("Pedido   " + (me.choice || "—"), 551, gold);
+  line("Mano   " + (me.bag[0] ? item(me.bag[0]) : "Libre"), 583);
+  line("Bandeja   " + (me.bag[1] ? item(me.bag[1]) : "—"), 612);
+  line(me.route.join(" → ") || "E en una mesa para tomar nota", 648, gold, 21);
+  line("Pase   " + (s.pass.map(item).join(" · ") || "Vacío"), 693, cream, 19);
+  line("VAJILLA    /    " + s.sink.length + " en bacha", 754, mint, 19);
+  line(
+    s.clean.plato +
+      " platos     " +
+      s.clean.taza +
+      " tazas     " +
+      s.clean.vaso +
+      " vasos",
+    784,
+  );
+  line("LOTES    /    B para cambiar", 826, mint, 19);
+  for (const [i, [name, count]] of Object.entries(s.stock).entries())
+    line(
+      (me.lot === name ? "› " : "  ") + name + "   ×" + count,
+      855 + i * 27,
+      me.lot === name ? gold : cream,
+      19,
+    );
+  line(
+    s.oven
+      ? s.oven.wait > 0
+        ? "Horno · " + Math.ceil(s.oven.wait) + " s"
+        : "¡Retira el lote con E!"
+      : "Depósito → Preparación → Horno",
+    943,
+    gold,
+    19,
+  );
 }
