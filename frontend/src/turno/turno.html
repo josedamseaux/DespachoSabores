@@ -1,13 +1,16 @@
 <main [class.playing]="state()?.status==='play'">
-  <header><b>✦ DESPACHO SABORES</b><span>SUPERVIVENCIA　/　{{code() || "01"}}</span></header>
+  <header>
+    <b>✦ DESPACHO SABORES</b><span>SUPERVIVENCIA　/　{{code() || "01"}}</span>
+  </header>
   <div id="board" [hidden]="state()?.status!=='play'"></div>
   @if(state();as s){ @if(s.status==='play'){
   <footer>
-    WASD mover · E usar o mantener · Shift impulso · R pedido · Q bandeja · B lote · X descartar
-
+    WASD mover · E usar o mantener · Shift impulso · R pedido · Q bandeja · B
+    lote · X descartar
   </footer>
   <footer>
-    Entrega por la ventana. Devuelve la vajilla por la puerta izquierda y mantén E en la bacha.
+    Entrega por la ventana. Devuelve la vajilla por la puerta izquierda y mantén
+    E en la bacha.
   </footer>
   }@else{
   <section>

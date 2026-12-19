@@ -23,7 +23,7 @@ async function run() {
     (c) =>
       new Promise((r) =>
         c.on("state", (s) => {
-          if (s.status === "play" && s.players[0].x > 300) r(s.players.length);
+          if (s.status === "play" && s.players[0].x > 321) r(s.players.length);
         }),
       ),
   );

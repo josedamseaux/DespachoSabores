@@ -39,7 +39,11 @@ io.on("connection", (socket) => {
     const game = rooms.get(code);
     if (
       !game ||
-      !game.add(socket.id, name, ['Sala','Barra','Bachero'].includes(data.role)?data.role:'Cocina')
+      !game.add(
+        socket.id,
+        name,
+        ["Sala", "Barra", "Bachero"].includes(data.role) ? data.role : "Cocina",
+      )
     )
       return ack("Sala inexistente, llena o en juego");
     g = game;
