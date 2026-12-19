@@ -4,14 +4,7 @@
   </header>
   <div id="board" [hidden]="state()?.status!=='play'"></div>
   @if(state();as s){ @if(s.status==='play'){
-  <footer>
-    WASD mover · E usar o mantener · Shift impulso · R pedido · Q bandeja · B
-    lote · X descartar
-  </footer>
-  <footer>
-    Entrega por la ventana. Devuelve la vajilla por la puerta izquierda y mantén
-    E en la bacha.
-  </footer>
+  <footer>WASD · Mover　　 E · Usar　　 Shift · Impulso　　 X · Descartar</footer>
   }@else{
   <section>
     @if(s.status==='over'){<small>FIN DEL TURNO</small>

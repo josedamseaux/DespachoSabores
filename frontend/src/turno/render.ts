@@ -1,3 +1,4 @@
+import { guide, itemName } from "./guide";
 import Phaser from "phaser";
 import type { State, Item } from "./turno";
 const ink = "#263337",
@@ -60,6 +61,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
   }
   const me = s.players.find((p) => p.id === id)!;
   if (!me) return;
+  const task = guide(s, me);
   function dot(x: number, y: number, r: number, color: string) {
     c.fillStyle = color;
     c.beginPath();
@@ -255,132 +257,177 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
         l === "Bacha" ? l + " · " + s.sink.length : l,
       );
     }
-    if (me.target === i) {
-      c.lineWidth = 5;
-      c.strokeStyle = "#fffb69";
+    if (l === task.dest || (!task.dest && me.target === i)) {
+      c.strokeStyle = ink;
+      c.lineWidth = 11;
       c.strokeRect(a - 3, b - 3, w + 6, h + 6);
+      c.strokeStyle = "#ffec56";
+      c.lineWidth = 6;
+      c.strokeRect(a - 3, b - 3, w + 6, h + 6);
+      const dy = b < 50 ? b + h + 33 : b - 33;
+      dot(x, dy, 23, ink);
+      dot(x, dy, 19, "#ffec56");
+      text(me.target === i ? "E" : b < 50 ? "▲" : "▼", x, dy, ink, 23);
     }
   });
-  function item(a: Item) {
-    return a.dirty
-      ? "Sucio · " + a.dirty
-      : a.lot
-        ? "Lote · " + a.lot
-        : a.name || "";
+  function icon(a: Item, x: number, y: number) {
+    const n = a.name || "";
+    dot(x, y, 24, ink);
+    dot(x, y, 20, "#fff5d5");
+    if (a.dirty) {
+      dish(x, y + 3);
+      dot(x - 4, y, 6, wood);
+      dot(x + 6, y - 4, 4, wood);
+    } else if (a.lot) {
+      rect(x - 15, y - 11, 30, 23, wood);
+      rect(x - 16, y - 7, 32, 5, gold);
+      rect(x - 16, y + 3, 32, 5, gold);
+      dot(x, y - 10, 7, "#e35521");
+      rect(x - 2, y - 18, 5, 6, teal);
+    } else if (/Cortado|Espresso|Café con/.test(n)) {
+      dot(x + 10, y, 8, wood);
+      dot(x + 10, y, 4, cream);
+      rect(x - 13, y - 8, 23, 18, teal);
+      rect(x - 10, y - 6, 17, 5, wood);
+      rect(x - 14, y + 11, 30, 3, wood);
+      rect(x - 6, y - 16, 3, 6, wood);
+      rect(x, y - 14, 3, 4, wood);
+    } else if (/Jugo|Pomelada|Licuado/.test(n)) {
+      rect(x - 9, y - 9, 18, 23, teal);
+      rect(x - 6, y - 5, 12, 16, "#ff9623");
+      rect(x + 3, y - 17, 4, 14, red);
+    } else if (/Carrot|Bombón|Rogel|Lemon/.test(n)) {
+      rect(x - 14, y - 7, 28, 18, wood);
+      rect(x - 14, y, 28, 4, cream);
+      rect(x - 14, y - 9, 28, 4, gold);
+      dot(x, y - 11, 5, red);
+    } else if (!a.ready) {
+      rect(x - 11, y - 8, 22, 22, wood);
+      dot(x - 6, y - 7, 7, teal);
+      dot(x + 6, y - 7, 7, red);
+      rect(x - 10, y, 20, 4, gold);
+    } else {
+      dish(x, y + 3);
+      dot(x - 5, y, 7, teal);
+      dot(x + 5, y + 3, 7, wood);
+      dot(x + 5, y - 6, 5, red);
+    }
   }
-  for (const p of s.players) {
+  for (const p of [...s.players].sort(
+    (a, b) => Number(a === me) - Number(b === me),
+  )) {
     const { x, y } = p;
+    if (p === me) {
+      dot(x, y + 5, 23, ink);
+      dot(x, y + 5, 20, gold);
+    }
     person(x, y, colors[p.slot], p.role === "Cocina" || p.role === "Bachero");
-    caption(
-      Math.min(922, Math.max(78, x)),
-      Math.max(14, y - 50),
-      p.name,
-      p === me ? teal : ink,
-    );
-    if (p === me) rect(x - 20, y + 19, 40, 5, "#ffff65");
-    if (p.progress) rect(x - 24, y + 25, 48 * p.progress, 6, mint);
+    if (p !== me && !p.bag.length)
+      caption(
+        Math.min(922, Math.max(78, x)),
+        Math.max(14, y - 50),
+        p.name,
+        ink,
+      );
+    if (p.bag.length) {
+      const bx = Math.min(970, Math.max(30, x)),
+        by = y < 132 ? y + 66 : y - 70;
+      const sx = bx - (p.bag.length - 1) * 25;
+      p.bag.forEach((v, i) =>
+        icon(v, Math.max(25, Math.min(975, sx + i * 50)), by),
+      );
+      if (p === me) {
+        const title = itemName(p.bag[0]),
+          w = cMeasure(title, 21) + 22;
+        const tx = Math.min(990 - w / 2, Math.max(10 + w / 2, x)),
+          ty = by + (y < 132 ? 42 : -42);
+        rect(tx - w / 2, ty - 15, w, 30, ink);
+        text(title, tx, ty, gold, 21);
+      }
+    }
+    const progress =
+      p.progress ||
+      (p === me && s.objects[p.target ?? -1]?.label === "Bacha" ? s.wash : 0);
+    if (progress) {
+      rect(x - 40, y + 21, 80, 14, ink);
+      rect(x - 37, y + 24, 74 * progress, 8, mint);
+    }
   }
-  rect(1000, 0, 480, 960, "#112f30");
-  const line = (t: string, y: number, color = cream, size = 21) => {
+  rect(1000, 0, 480, 960, "#102e30");
+  function line(
+    t: string,
+    y: number,
+    color = cream,
+    size = 28,
+    x = 1030,
+    max = 416,
+  ) {
     c.textAlign = "left";
     c.fillStyle = color;
     c.font = "bold " + size + "px Arial";
-    c.fillText(t, 1026, y, 426);
-  };
+    c.fillText(t, x, y, max);
+  }
   line(
-    "TURNO   " +
-      Math.floor(s.time / 60) +
+    Math.floor(s.time / 60) +
       ":" +
-      String(Math.floor(s.time % 60)).padStart(2, "0") +
-      "     RONDA " +
-      s.wave +
-      "     " +
-      s.cash +
-      " €",
-    40,
-    gold,
-    26,
+      String(Math.floor(s.time % 60)).padStart(2, "0"),
+    46,
+    cream,
+    29,
   );
-  line(
-    "Reputación " +
-      s.rep +
-      "    ·    Racha ×" +
-      s.combo +
-      "    ·    Mesas " +
-      s.served,
-    76,
-  );
-  rect(1026, 90, 425, 8, "#314f4a");
-  rect(1026, 90, s.rep * 4.25, 8, mint);
-  line("COMANDAS     /     R para cambiar", 135, mint, 19);
-  let y = 168;
-  for (const t of s.objects.filter(
+  line("♥ " + s.rep, 46, mint, 29, 1184);
+  line(s.cash + " €", 46, gold, 29, 1340);
+  rect(1019, 76, 442, 175, "#fff1d2");
+  line(task.subject || "AHORA", 115, teal, 26, 1038, 398);
+  line(task.title, 170, ink, 37, 1038, 398);
+  line(task.explain, 219, red, 28, 1038, 398);
+  const a = me.bag[0];
+  line("LLEVAS", 302, mint, 22);
+  if (a) icon(a, 1053, 351);
+  line(itemName(a), 361, gold, 31, a ? 1090 : 1030, a ? 355 : 414);
+  if (me.bag[1]) line("Q   " + itemName(me.bag[1]), 402, cream, 24);
+  rect(1028, 423, 422, 2, "#32615b");
+  const active = s.objects.filter(
     (o) => o.phase === "order" || o.phase === "ask",
-  )) {
-    const order = t.phase === "ask" ? ["Tomar comanda"] : t.order;
-    for (const [i, n] of order.entries()) {
-      const chosen = me.choice === n;
-      line(
-        (i ? "      " : t.label.slice(-1) + "   ") + (chosen ? "› " : "") + n,
-        y,
-        chosen ? gold : cream,
-        21,
-      );
-      y += 23;
-    }
-  }
-  if (y === 168) line("Espera a que se sienten.", y, cream, 19);
-  if (y < 340) {
-    line("EQUIPO", 357, mint, 18);
-    s.players.forEach((p, i) =>
-      line(
-        p.name + " · " + p.role + "   " + (p.bag[0] ? item(p.bag[0]) : ""),
-        384 + i * 26,
-        colors[p.slot],
-        19,
-      ),
-    );
-  }
-  rect(1014, 486, 452, 230, "#204645");
-  line(
-    me.role.toUpperCase() +
-      "     /     " +
-      (s.objects[me.target ?? -1]?.label || "En tránsito"),
-    516,
-    mint,
-    20,
   );
-  line("Pedido   " + (me.choice || "—"), 551, gold);
-  line("Mano   " + (me.bag[0] ? item(me.bag[0]) : "Libre"), 583);
-  line("Bandeja   " + (me.bag[1] ? item(me.bag[1]) : "—"), 612);
-  line(me.route.join(" → ") || "E en una mesa para tomar nota", 648, gold, 21);
-  line("Pase   " + (s.pass.map(item).join(" · ") || "Vacío"), 693, cream, 19);
-  line("VAJILLA    /    " + s.sink.length + " en bacha", 754, mint, 19);
-  line(
-    s.clean.plato +
-      " platos     " +
-      s.clean.taza +
-      " tazas     " +
-      s.clean.vaso +
-      " vasos",
-    784,
+  line("PEDIDOS", 469, mint, 22);
+  if (
+    new Set(active.filter((o) => o.phase === "order").flatMap((o) => o.order))
+      .size > 1
+  )
+    line("R   Cambiar", 469, cream, 22, 1324);
+  let top = 514;
+  if (!active.length) line("Sin pedidos pendientes", top, cream, 25);
+  const sorted = active.sort(
+    (a, b) =>
+      Number(b.label === task.priority) - Number(a.label === task.priority),
   );
-  line("LOTES    /    B para cambiar", 826, mint, 19);
-  for (const [i, [name, count]] of Object.entries(s.stock).entries())
+  for (const o of sorted) {
+    const chosen = o.label === task.priority;
+    if (chosen) rect(1020, top - 29, 440, 48, "#23514c");
+    line(o.label, top + 3, chosen ? gold : cream, 24, 1030, 90);
+    const names =
+      o.phase === "ask"
+        ? "Tomar nota"
+        : [...o.order]
+            .sort((a, b) => Number(b === me.choice) - Number(a === me.choice))
+            .join(" + ");
+    line(names, top + 3, chosen ? gold : cream, 26, 1130, 318);
+    top += 53;
+  }
+  if (s.oven)
     line(
-      (me.lot === name ? "› " : "  ") + name + "   ×" + count,
-      855 + i * 27,
-      me.lot === name ? gold : cream,
-      19,
-    );
-  line(
-    s.oven
-      ? s.oven.wait > 0
+      s.oven.wait > 0
         ? "Horno · " + Math.ceil(s.oven.wait) + " s"
-        : "¡Retira el lote con E!"
-      : "Depósito → Preparación → Horno",
-    943,
-    gold,
-    19,
-  );
+        : "¡Retira el lote del horno!",
+      937,
+      gold,
+      24,
+    );
+  else if (
+    s.objects[me.target ?? -1]?.label === "Depósito" ||
+    s.stock[me.choice] === 0
+  )
+    line("B   Lote · " + me.lot, 937, gold, 24);
+  else if (s.pass.length) line("Pase · " + itemName(s.pass[0]), 937, mint, 24);
 }
