@@ -7,7 +7,7 @@
   font: 600 16px system-ui;
 }
 main {
-  width: min(96vw, 120vh, 1200px);
+  width: min(96vw, calc(154vh - 179px), 1500px);
   margin: auto;
   text-align: center;
 }
@@ -30,7 +30,7 @@ section {
   border-top: 12px dashed #d25139;
 }
 h1 {
-  font: 900 58px/0.94 Georgia;
+  font: 900 48px/0.94 Georgia;
   margin: 20px 0;
   color: #b63c2b;
 }
@@ -69,5 +69,11 @@ footer {
   font: 14px monospace;
 }
 #board {
-  aspect-ratio: 1024/720;
+  aspect-ratio: 1480/960;
 }
+main:not(.playing){width:100%;min-height:100vh;background:linear-gradient(90deg,#10292bfd 3%,#112a29cf 31%,#09211c08 82%),url('/despacho.png') no-repeat center right/auto 100vh;padding:0 6vw;box-sizing:border-box}
+main:not(.playing) section{margin:4vh 0}
+section div{flex-wrap:wrap;gap:4px 10px}
+section div>*{flex:1 0 42%}
+section div button{padding:10px}
+@media(max-height:700px){section{padding:14px}h1{font-size:36px;margin:6px}header{padding:7px}}
