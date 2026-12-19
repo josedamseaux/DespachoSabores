@@ -67,7 +67,7 @@ function draw(c:CanvasRenderingContext2D,s:State,id?:string){
    if(['ask','order'].includes(phase))rect(l+6,y+23,(w-12)*o.wait/o.limit,7,o.wait/o.limit<.3?'#d0442c':'#349b75')
   }else{
    rect(l,t,w,21,'#39565a');text(o.label,x,t+11,cream,15)
-   text(o.item||['☕','🥛','🍞','🔥','🥬','🔪','💧','•','•','•','•','🗑'][i],x,y+10,ink,o.item?15:23)
+   text(o.item||['Espresso','+ Latte','Pan','Tostada','Hojas','Ensalada','Vajilla','·','·','·','·','Tirar'][i],x,y+10,ink,15)
   }
  })
  for(const p of s.players){

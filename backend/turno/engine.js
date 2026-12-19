@@ -52,7 +52,8 @@ class Engine{
     o.dishes=0
    }else if(o.wait<=0&&['ask','eat','order'].includes(o.phase)){
     if(o.phase!=='eat'){s.rep=Math.max(0,s.rep-15);s.combo=0}
-    o.phase='dirty';o.order=[]
+    o.phase='dirty';o.order=[];o.wait=30
+   }else if(o.phase==='dirty'&&o.wait<=0){s.rep=Math.max(0,s.rep-5);o.wait=30
    }
   })
   if(this.mode.finished(s)){s.status='over';return}
@@ -104,7 +105,7 @@ class Engine{
    return
   }
   if(o.label==='Basura'){
-   if(k.press&&b.length){if(prices[b[0]]||b[0]==='Sucio')s.plates++;b.shift()}
+   if(k.press&&b.length&&b[0]!=='Sucio'){if(prices[b[0]])b[0]='Sucio';else b.shift()}
    return
   }
   const [from,to,time]=recipes[o.label],i=b.indexOf(from)
