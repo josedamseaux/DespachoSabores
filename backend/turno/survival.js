@@ -2,7 +2,10 @@ const { menu } = require("./menu");
 module.exports = {
   rules(time, n) {
     const wave = Math.min(8, 1 + Math.floor(time / 180));
+    const cycle = time % 120;
+    const rush = time < 50 ? "normal" : cycle >= 100 ? "descanso" : cycle >= 60 ? "punta" : cycle >= 50 ? "aviso" : "normal";
     return {
+      rush,
       wave,
       count: Math.max(
         1,

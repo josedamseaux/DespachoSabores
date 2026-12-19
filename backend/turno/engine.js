@@ -25,6 +25,8 @@ class Engine {
       stock: inventory(),
       oven: [],
       floor: [],
+      spills: [],
+      rush: "normal",
     };
     this.inputs = new Map();
   }
@@ -82,6 +84,7 @@ class Engine {
     s.washer = null;
     const r = this.mode.rules(s.time, s.players.length);
     s.wave = r.wave;
+    s.rush = r.rush || "normal";
     customers(s, r, dt);
     for (const p of s.players) {
       if (this.mode.finished(s)) break;
@@ -95,10 +98,14 @@ class Engine {
         p.progress = 0;
       p.target = i;
       const ground = s.floor.map((v,j)=>({j,d:Math.hypot(v.x-p.x,v.y-p.y)})).filter(v=>v.d<48).sort((a,b)=>a.d-b.d)[0];
-      if (k.press && ground && p.bag.length < capacity(p)) p.bag.push(s.floor.splice(ground.j,1)[0].item);
+      const spill = s.spills.find(v=>Math.hypot(v.x-p.x,v.y-p.y)<42);
+      if (spill && k.use && !ground) {
+        spill.work = (spill.work || 0) + dt * (p.role === "Bachero" ? 1.5 : 1);
+        if (spill.work >= 1.5) s.spills.splice(s.spills.indexOf(spill),1);
+      } else if (k.press && ground && p.bag.length < capacity(p)) p.bag.push(s.floor.splice(ground.j,1)[0].item);
       else if (i != null && (k.use || k.press)) act(s, p, s.objects[i], k, dt);
       const item = p.bag[0];
-      p.route = item?.dirty
+      p.route = item?.supply ? [menu[item.supply].path[0]] : item?.dirty
         ? ["Bacha"]
         : item?.lot
           ? item.prepared

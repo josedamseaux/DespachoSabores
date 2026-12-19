@@ -3,6 +3,7 @@ import { io } from "socket.io-client";
 import type { Game } from "phaser";
 export interface Item {
   name?: string;
+  supply?: string;
   dirty?: string;
   lot?: string;
   ready?: boolean;
@@ -54,6 +55,8 @@ export interface State {
   stock: Record<string, number>;
   oven: { name: string; wait: number; duration: number; grace?: number; burned?: boolean }[];
   floor: { x: number; y: number; item: Item }[];
+  spills: {x:number;y:number;work:number}[];
+  rush: string;
   served: number;
   status: string;
 }
@@ -90,6 +93,7 @@ export class Turno implements OnDestroy {
   private events(s: State) {
     const old=this.state(); if (!old || old.status!=="play" || s.status!=="play") return;
     if(s.objects.some((o,i)=>o.phase==="ask" && old.objects[i]?.phase!=="ask")) this.sound([784,1047]);
+    if(s.rush==="aviso" && old.rush!=="aviso") this.sound([440,550,660]);
     if(s.cash>old.cash) this.sound([880,1175,1568]);
     if(s.rep<old.rep) this.sound([330,220]);
     if(s.oven.filter(o=>o.burned).length>old.oven.filter(o=>o.burned).length) this.sound([220,440,220]);
@@ -100,26 +104,29 @@ export class Turno implements OnDestroy {
   private audio?: AudioContext;
   private timer?: ReturnType<typeof setInterval>;
   private beat = 0;
+  volume = signal(25);
   toggleMusic() {
     if (this.music()) { this.stopMusic(); return; }
     this.audio = new AudioContext();
     void this.audio.resume();
     this.music.set(true);
-    const chords = [[60,64,67,71],[57,60,64,67],[62,65,69,72],[55,59,62,65]];
+    const chords = [[60,64,67,71],[57,60,64,67],[62,65,69,72],[55,59,62,65],[64,67,71,74],[57,60,64,71],[53,57,60,64],[55,59,65,69],[60,64,67,74],[52,55,59,62],[53,57,60,67],[54,57,60,64],[55,59,62,69],[57,60,64,67],[62,65,69,72],[55,59,65,71]];
+    this.beat=0;
     const tick = () => {
       const ctx=this.audio;
       if (!ctx) return;
-      const chord=chords[Math.floor(this.beat/8)%4];
-      const notes=this.beat%4===0 ? [chord[0]-12,chord[1],chord[2]] : [chord[this.beat%4]];
+      const chord=chords[Math.floor(this.beat/8)%chords.length];
+      const notes=this.beat%8===0 ? [chord[0]-12,chord[1],chord[2]] : this.beat%8===4 ? [chord[2]-12] : Math.random()<.48 ? [chord[1+Math.floor(Math.random()*3)]+12] : [];
       for (const n of notes) {
+        if (!this.volume()) continue;
         const osc=ctx.createOscillator(), gain=ctx.createGain(), t=ctx.currentTime;
         osc.type="sine"; osc.frequency.value=440*2**((n-69)/12);
-        gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.035,t+.025);gain.gain.exponentialRampToValueAtTime(.001,t+.55);
-        osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.6);
+        gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(Math.max(.001,.055*this.volume()/100),t+.045);gain.gain.exponentialRampToValueAtTime(.0001,t+1.1);
+        osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+1.2);
       }
       this.beat++;
     };
-    tick(); this.timer=setInterval(tick,360);
+    tick(); this.timer=setInterval(tick,430);
   }
   stopMusic() {
     clearInterval(this.timer); void this.audio?.close(); this.audio=undefined; this.music.set(false);

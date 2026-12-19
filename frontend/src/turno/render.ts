@@ -278,7 +278,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       dish(x, y + 3);
       dot(x - 4, y, 6, wood);
       dot(x + 6, y - 4, 4, wood);
-    } else if (a.lot) {
+    } else if (a.supply || a.lot) {
       rect(x - 15, y - 11, 30, 23, wood);
       rect(x - 16, y - 7, 32, 5, gold);
       rect(x - 16, y + 3, 32, 5, gold);
@@ -316,7 +316,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       dot(x + 5, y - 6, 5, red);
     }
     if (!a.dirty) {
-      const next = a.lot ? (a.prepared ? "Horno" : "Preparar") : a.ready ? "Listo" : nextStep(a);
+      const next = a.supply ? "Reponer" : a.lot ? (a.prepared ? "Horno" : "Preparar") : a.ready ? "Listo" : nextStep(a);
       if (next) { rect(x-28,y+15,56,15,a.ready?"#248653":"#8b531b"); text(next,x,y+22,"#fff",11); }
     }
   }
@@ -329,6 +329,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     if (/Ñoquis/.test(n)) return "Cocinar";
     return "Preparar";
   }
+  for (const v of s.spills || []) { c.fillStyle="#65b9cc88"; c.beginPath(); c.ellipse(v.x,v.y,27,15,0,0,Math.PI*2); c.fill(); }
   for (const v of s.floor) icon(v.item,v.x,v.y);
   for (const p of [...s.players].sort(
     (a, b) => Number(a === me) - Number(b === me),
@@ -399,12 +400,16 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
   line("VIDA " + s.rep + "/100", 46, s.rep<30?"#ff7866":mint, 24, 1140);
   rect(1030,65,420,12,"#395553");
   rect(1030,65,420*s.rep/100,12,s.rep<30?"#e34226":s.rep<60?gold:mint);
-  line("Limpios: platos "+s.clean.plato+" · tazas "+s.clean.taza+" · vasos "+s.clean.vaso, 96, cream, 17);
+  ([ ["Platos",s.clean.plato,12], ["Tazas",s.clean.taza,6], ["Vasos",s.clean.vaso,8] ] as [string,number,number][]).forEach(([name,n,max],i)=>{
+    const x=1030+i*140;
+    line(name+" "+n+"/"+max,103,n===0?red:n/max<=.33?gold:mint,20,x,132);
+  });
   line(s.cash + " €", 46, gold, 29, 1340);
-  line("HORNO", 125, mint, 22);
+  line("HORNO", 135, mint, 22);
+  if(s.rush!=="normal") line(s.rush==="aviso"?"¡Hora punta en breve!":s.rush==="punta"?"HORA PUNTA":"Descanso", 135, gold, 18, 1160,290);
   for (let i=0;i<3;i++) {
     const v=s.oven[i];
-    line(v ? v.name + " · " + (v.burned ? "Quemado" : v.wait>0 ? Math.ceil(v.wait)+" s" : "Listo · "+Math.max(0,Math.ceil((v.grace ?? 14)+v.wait))+" s") : "—", 160+i*38, v?.burned ? red : v && v.wait<=0 ? mint : cream, 23);
+    line(v ? v.name + " · " + (v.burned ? "Quemado" : v.wait>0 ? Math.ceil(v.wait)+" s" : "Listo · "+Math.max(0,Math.ceil((v.grace ?? 14)+v.wait))+" s") : "—", 170+i*38, v?.burned ? red : v && v.wait<=0 ? mint : cream, 23);
   }
   const a = me.bag[0];
   if (a) line("LLEVAS", 302, mint, 22);

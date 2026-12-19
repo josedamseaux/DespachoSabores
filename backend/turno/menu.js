@@ -46,7 +46,7 @@ const batches = {
 };
 function inventory() {
   return Object.fromEntries(
-    Object.entries(batches).map(([name, [count]]) => [name, count]),
+    Object.keys(menu).map(name => [name, batches[name]?.[0] ?? 8]),
   );
 }
 const cooking = {"Pan de cada día":[6,5],"Avocado toast":[9,5],"Tostado jamón y queso":[8,4],"Tarta de calabaza":[12,6],"Tarta de vegetales":[11,6],Moussaka:[15,7]};

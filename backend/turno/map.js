@@ -70,7 +70,7 @@ function move(s, p, k, dt) {
   p.cool = Math.max(0, p.cool - dt);
   if (k.dash && !p.cool) p.cool = 1.6;
   const speed =
-    (dt * (p.role === "Sala" ? 264 : 220) * (p.cool > 1.45 ? 2.3 : 1)) /
+    (dt * ((s.spills || []).some(v=>Math.hypot(v.x-p.x,v.y-p.y)<38) ? .55 : 1) * (p.role === "Sala" ? 264 : 220) * (p.cool > 1.45 ? 2.3 : 1)) /
     Math.max(1, Math.hypot(k.x, k.y));
   const steps = Math.ceil(speed / 7);
   for (let i = 0; i < steps; i++)

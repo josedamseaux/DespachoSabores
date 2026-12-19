@@ -2,6 +2,7 @@ import type { Item, Player, State } from "./turno";
 
 export function itemName(a?: Item) {
   if (!a) return "";
+  if (a.supply) return "Suministro: " + a.supply;
   if (a.dirty)
     return (
       {

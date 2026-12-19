@@ -17,6 +17,7 @@ function customers(s, r, dt) {
       if (o.wait > 0) return;
       switch (o.phase) {
         case "free":
+          if (r.rush === "descanso") { o.wait = 5; break; }
           o.phase = "ask";
           o.limit = o.wait = r.patience;
           o.order = Array.from(
@@ -55,7 +56,7 @@ function table(s, p, o, room) {
     while (o.dishes.length && p.bag.length < capacity(p)) p.bag.push({ dirty: o.dishes.shift() });
     if (!o.dishes.length) {
       o.phase = "free";
-      o.wait = 4;
+      o.wait = s.rush === "punta" ? 1 : s.rush === "descanso" ? 15 : 4;
     }
     return;
   }
@@ -142,10 +143,18 @@ function act(s, p, o, k, dt) {
     return;
   }
   if (o.label === "Depósito") {
-    if (room && k.press) bag.unshift({ lot: p.lot });
+    if (room && k.press) {
+      if (p.choice && !batches[p.choice] && !s.stock[p.choice]) bag.unshift({ supply: p.choice });
+      else bag.unshift({ lot: p.lot });
+    }
     return;
   }
   const a = bag[0];
+  if (a?.supply) {
+    if (k.press && menu[a.supply]?.path[0] === o.label) { s.stock[a.supply] += 8; bag.shift(); }
+    else if(k.press) warn(s,p,"Reponer en " + menu[a.supply]?.path[0]);
+    return;
+  }
   if (o.label === "Horno") {
     if (!k.press) return;
     if (a && (a.prepared && a.lot || !a.ready && menu[a.name]?.path[a.step] === "Horno")) {
@@ -233,7 +242,12 @@ function discard(s, p) {
   for (const r of [35, 48, 62]) for (let i = 0; i < 8; i++) {
     const x = p.x + Math.cos(i * Math.PI / 4) * r, y = p.y + Math.sin(i * Math.PI / 4) * r;
     if (x < 15 || x > 985 || y < 15 || y > 945 || s.objects.some(o => distance({x,y},o)<13) || s.players.some(o => Math.hypot(o.x-x,o.y-y)<30) || s.floor.some(o => Math.hypot(o.x-x,o.y-y)<28)) continue;
-    s.floor.push({x,y,item:p.bag.shift()}); return;
+    const item=p.bag.shift();
+    if (item.ready && ["taza","vaso"].includes(menu[item.name]?.dish)) {
+      s.spills.push({x,y,work:0});
+      s.floor.push({x,y,item:{dirty:menu[item.name].dish}});
+    } else s.floor.push({x,y,item});
+    return;
   }
 }
 module.exports = { capacity, customers, select, act, discard };
