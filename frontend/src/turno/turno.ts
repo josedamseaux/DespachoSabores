@@ -49,7 +49,8 @@ export interface State {
   wash: number;
   pass: Item[];
   stock: Record<string, number>;
-  oven?: { name: string; wait: number };
+  oven: { name: string; wait: number; duration: number; burned?: boolean }[];
+  floor: { x: number; y: number; item: Item }[];
   served: number;
   status: string;
 }
@@ -70,6 +71,34 @@ export class Turno implements OnDestroy {
   role = "Cocina";
   keys = new Set<string>();
   game?: Game;
+  music = signal(false);
+  private audio?: AudioContext;
+  private timer?: ReturnType<typeof setInterval>;
+  private beat = 0;
+  toggleMusic() {
+    if (this.music()) { this.stopMusic(); return; }
+    this.audio = new AudioContext();
+    void this.audio.resume();
+    this.music.set(true);
+    const chords = [[60,64,67,71],[57,60,64,67],[62,65,69,72],[55,59,62,65]];
+    const tick = () => {
+      const ctx=this.audio;
+      if (!ctx) return;
+      const chord=chords[Math.floor(this.beat/8)%4];
+      const notes=this.beat%4===0 ? [chord[0]-12,chord[1],chord[2]] : [chord[this.beat%4]];
+      for (const n of notes) {
+        const osc=ctx.createOscillator(), gain=ctx.createGain(), t=ctx.currentTime;
+        osc.type="sine"; osc.frequency.value=440*2**((n-69)/12);
+        gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.035,t+.025);gain.gain.exponentialRampToValueAtTime(.001,t+.55);
+        osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.6);
+      }
+      this.beat++;
+    };
+    tick(); this.timer=setInterval(tick,360);
+  }
+  stopMusic() {
+    clearInterval(this.timer); void this.audio?.close(); this.audio=undefined; this.music.set(false);
+  }
   constructor() {
     this.socket.on("state", (s: State) => this.state.set(s));
     this.socket.on("connect_error", () =>
@@ -152,6 +181,7 @@ export class Turno implements OnDestroy {
     location.reload();
   }
   ngOnDestroy() {
+    this.stopMusic();
     this.socket.disconnect();
     this.game?.destroy(true);
   }

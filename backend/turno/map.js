@@ -81,6 +81,7 @@ function move(s, p, k, dt) {
         q.y >= 17 &&
         q.y <= height - 17 &&
         !s.objects.some((o) => distance(q, o) < 16) &&
+        !(s.floor || []).some(o => Math.hypot(o.x-q.x,o.y-q.y)<28 && Math.hypot(o.x-q.x,o.y-q.y)<Math.hypot(o.x-p.x,o.y-p.y)) &&
         !s.players.some((o) => o !== p && Math.hypot(o.x - q.x, o.y - q.y) < 32)
       )
         p[a] = q[a];

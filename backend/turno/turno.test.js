@@ -71,6 +71,13 @@ test("23 productos, todos se pueden completar por sus estaciones", () => {
     p.choice = name;
     for (const label of r.path) {
       const o = s.objects.find((x) => x.label === label);
+      if (label === "Horno") {
+        service.act(s,p,o,{press:true},0.05);
+        assert.equal(p.bag.length,0);
+        s.oven[0].wait=0;
+        service.act(s,p,o,{press:true},0.05);
+        continue;
+      }
       for (let i = 0; i < 100 && !p.bag[0]?.ready; i++)
         service.act(s, p, o, { press: i === 0, use: true }, 0.05);
     }
@@ -99,7 +106,7 @@ test("reposición y lote olvidado", () => {
   batch();
   g.step(30);
   assert.equal(s.rep, 97);
-  assert.equal(s.oven, null);
+  assert.equal(s.oven[0].burned, true);
 });
 test("derrota y revancha", () => {
   const g = run();
@@ -159,4 +166,13 @@ test("recorrido sin teletransporte desde la mesa hasta la bacha por la puerta", 
   tap("Bacha");
   assert.equal(s.sink.length, 1);
   assert.equal(p.bag.length, 0);
+});
+
+test("horno paralelo y objetos recuperables",()=>{
+ const g=run(),s=g.s,p=s.players[0],o={label:"Horno"};
+ for(let i=0;i<3;i++){p.bag=[{name:"Pan de cada día",step:1}];service.act(s,p,o,{press:true},0.05);}
+ assert.equal(s.oven.length,3); assert.equal(p.bag.length,0);
+ p.bag=[{dirty:"taza"}];p.x=300;p.y=300;service.discard(s,p);
+ assert.equal(p.bag.length,0);assert.equal(s.floor[0].item.dirty,"taza");
+ g.input(p.id,{use:true});g.step(.05);assert.equal(p.bag[0].dirty,"taza");
 });

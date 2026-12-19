@@ -23,7 +23,8 @@ class Engine {
       pass: [],
       wash: 0,
       stock: inventory(),
-      oven: null,
+      oven: [],
+      floor: [],
     };
     this.inputs = new Map();
   }
@@ -93,7 +94,9 @@ class Engine {
       if (i !== p.target || !k.use || k.swap || k.next || k.discard)
         p.progress = 0;
       p.target = i;
-      if (i != null && (k.use || k.press)) act(s, p, s.objects[i], k, dt);
+      const ground = s.floor.map((v,j)=>({j,d:Math.hypot(v.x-p.x,v.y-p.y)})).filter(v=>v.d<48).sort((a,b)=>a.d-b.d)[0];
+      if (k.press && ground && p.bag.length < (["Sala","Barra"].includes(p.role)?2:1)) p.bag.push(s.floor.splice(ground.j,1)[0].item);
+      else if (i != null && (k.use || k.press)) act(s, p, s.objects[i], k, dt);
       const item = p.bag[0];
       p.route = item?.dirty
         ? ["Bacha"]

@@ -1,7 +1,7 @@
 import type { Item, Player, State } from "./turno";
 
 export function itemName(a?: Item) {
-  if (!a) return "Manos libres";
+  if (!a) return "";
   if (a.dirty)
     return (
       {
@@ -63,10 +63,6 @@ export function guide(s: State, p: Player) {
       ["Cafetera", "Tortas", "Bebidas", "Heladera"].includes(here || "")
     )
       return notice("Manos ocupadas", "X para descartar el lote", p.choice);
-    if (a.prepared && s.oven)
-      return s.oven.wait > 0
-        ? notice("Horno ocupado", "Espera " + Math.ceil(s.oven.wait) + " s")
-        : go("Horno", "Pulsa E para retirar");
     return a.prepared
       ? go("Horno", "Pulsa E para hornear", a.lot, "Tardará 15 segundos")
       : go(
@@ -76,13 +72,6 @@ export function guide(s: State, p: Player) {
           "X para descartar el lote",
         );
   }
-  if (s.oven && s.oven.wait <= 0)
-    return go(
-      "Horno",
-      "Pulsa E para retirar",
-      s.oven.name,
-      "Guarda el lote a tiempo",
-    );
   if (!a && here === "Bacha" && s.sink.length)
     return go(
       "Bacha",
@@ -100,12 +89,6 @@ export function guide(s: State, p: Player) {
   if (a?.name && !forFood(a.name))
     return notice("Pedido caducado", "X para descartar", a.name);
   if (!a && p.choice && s.stock[p.choice] === 0) {
-    if (s.oven?.name === p.choice)
-      return notice(
-        "Horneando…",
-        "Faltan " + Math.ceil(s.oven.wait) + " s",
-        p.choice,
-      );
     return p.lot === p.choice
       ? go(
           "Depósito",
@@ -117,8 +100,6 @@ export function guide(s: State, p: Player) {
   }
   if (p.route.length) {
     const dest = p.route[0];
-    if (dest === "Horno" && s.oven)
-      return notice("Horno ocupado", "Espera " + Math.ceil(s.oven.wait) + " s");
     const dish =
       dest === "Cafetera" ? "taza" : dest === "Bebidas" ? "vaso" : "plato";
     if (p.route.length === 1 && !s.clean[dish]) {

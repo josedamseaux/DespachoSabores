@@ -35,10 +35,10 @@ function customers(s, r, dt) {
           o.wait = 30;
       }
     });
-  if (s.oven) {
-    s.oven.wait -= dt;
-    if (s.oven.wait <= -14) {
-      s.oven = null;
+  for (const slot of s.oven) {
+    slot.wait -= dt;
+    if (slot.wait <= -14 && !slot.burned) {
+      slot.burned = true;
       fail(s, 3);
     }
   }
@@ -124,18 +124,32 @@ function act(s, p, o, k, dt) {
     return;
   }
   if (o.label === "Depósito") {
-    if (room && k.press && !s.oven) bag.unshift({ lot: p.lot });
-    return;
-  }
-  if (o.label === "Horno" && s.oven) {
-    if (s.oven.wait <= 0 && k.press) {
-      const n = s.oven.name;
-      s.stock[n] += batches[n][1];
-      s.oven = null;
-    }
+    if (room && k.press) bag.unshift({ lot: p.lot });
     return;
   }
   const a = bag[0];
+  if (o.label === "Horno") {
+    if (!k.press) return;
+    if (a && (a.prepared && a.lot || !a.ready && menu[a.name]?.path[a.step] === "Horno")) {
+      if (s.oven.length < 3) {
+        s.oven.push({ name: a.lot || a.name, item: bag.shift(), wait: a.lot ? 15 : 4, duration: a.lot ? 15 : 4 });
+      }
+      return;
+    }
+    const i = s.oven.findIndex(v => v.burned || v.wait <= 0);
+    if (i < 0) return;
+    const v = s.oven[i];
+    if (v.burned) { s.oven.splice(i, 1); return; }
+    if (v.item.lot) s.stock[v.name] += batches[v.name][1];
+    else {
+      const dish = menu[v.name].dish;
+      if (!room || !s.clean[dish]) return;
+      s.clean[dish]--;
+      bag.unshift({ ...v.item, ready: true, step: v.item.step + 1 });
+    }
+    s.oven.splice(i, 1);
+    return;
+  }
   if (a?.lot) {
     if (o.label === "Preparación" && k.use && !a.prepared) {
       a.work = (a.work || 0) + dt / 3;
@@ -144,10 +158,6 @@ function act(s, p, o, k, dt) {
         a.prepared = true;
         p.progress = 0;
       }
-    }
-    if (o.label === "Horno" && k.press && a.prepared) {
-      s.oven = { name: a.lot, wait: 15 };
-      bag.shift();
     }
     return;
   }
@@ -198,9 +208,12 @@ function act(s, p, o, k, dt) {
   }
 }
 function discard(s, p) {
-  const a = p.bag[0];
-  if (!a || a.dirty) return;
-  if (a.ready) p.bag[0] = { dirty: menu[a.name].dish };
-  else p.bag.shift();
+  if (!p.bag.length) return;
+  const { distance } = require("./map");
+  for (const r of [35, 48, 62]) for (let i = 0; i < 8; i++) {
+    const x = p.x + Math.cos(i * Math.PI / 4) * r, y = p.y + Math.sin(i * Math.PI / 4) * r;
+    if (x < 15 || x > 985 || y < 15 || y > 945 || s.objects.some(o => distance({x,y},o)<13) || s.players.some(o => Math.hypot(o.x-x,o.y-y)<30) || s.floor.some(o => Math.hypot(o.x-x,o.y-y)<28)) continue;
+    s.floor.push({x,y,item:p.bag.shift()}); return;
+  }
 }
 module.exports = { customers, select, act, discard };

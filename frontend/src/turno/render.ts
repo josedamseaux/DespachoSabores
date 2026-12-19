@@ -257,7 +257,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
         l === "Bacha" ? l + " · " + s.sink.length : l,
       );
     }
-    if (l === task.dest || (!task.dest && me.target === i)) {
+    if (me.target === i) {
       c.strokeStyle = ink;
       c.lineWidth = 11;
       c.strokeRect(a - 3, b - 3, w + 6, h + 6);
@@ -313,6 +313,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       dot(x + 5, y - 6, 5, red);
     }
   }
+  for (const v of s.floor) icon(v.item,v.x,v.y);
   for (const p of [...s.players].sort(
     (a, b) => Number(a === me) - Number(b === me),
   )) {
@@ -377,12 +378,13 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
   );
   line("♥ " + s.rep, 46, mint, 29, 1184);
   line(s.cash + " €", 46, gold, 29, 1340);
-  rect(1019, 76, 442, 175, "#fff1d2");
-  line(task.subject || "AHORA", 115, teal, 26, 1038, 398);
-  line(task.title, 170, ink, 37, 1038, 398);
-  line(task.explain, 219, red, 28, 1038, 398);
+  line("HORNO", 110, mint, 22);
+  for (let i=0;i<3;i++) {
+    const v=s.oven[i];
+    line(v ? v.name + " · " + (v.burned ? "Quemado" : v.wait>0 ? Math.ceil(v.wait)+" s" : "Listo · "+Math.max(0,Math.ceil(14+v.wait))+" s") : "—", 150+i*38, v?.burned ? red : v && v.wait<=0 ? mint : cream, 23);
+  }
   const a = me.bag[0];
-  line("LLEVAS", 302, mint, 22);
+  if (a) line("LLEVAS", 302, mint, 22);
   if (a) icon(a, 1053, 351);
   line(itemName(a), 361, gold, 31, a ? 1090 : 1030, a ? 355 : 414);
   if (me.bag[1]) line("Q   " + itemName(me.bag[1]), 402, cream, 24);
@@ -415,16 +417,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     line(names, top + 3, chosen ? gold : cream, 26, 1130, 318);
     top += 53;
   }
-  if (s.oven)
-    line(
-      s.oven.wait > 0
-        ? "Horno · " + Math.ceil(s.oven.wait) + " s"
-        : "¡Retira el lote del horno!",
-      937,
-      gold,
-      24,
-    );
-  else if (
+  if (
     s.objects[me.target ?? -1]?.label === "Depósito" ||
     s.stock[me.choice] === 0
   )
