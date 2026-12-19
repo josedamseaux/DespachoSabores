@@ -23,6 +23,8 @@ export interface Player {
   route: string[];
   cool: number;
   target?: number;
+  notice?: string;
+  noticeUntil?: number;
 }
 export interface Station {
   x: number;
@@ -50,7 +52,7 @@ export interface State {
   wash: number;
   pass: Item[];
   stock: Record<string, number>;
-  oven: { name: string; wait: number; duration: number; burned?: boolean }[];
+  oven: { name: string; wait: number; duration: number; grace?: number; burned?: boolean }[];
   floor: { x: number; y: number; item: Item }[];
   served: number;
   status: string;

@@ -1,5 +1,6 @@
-const { menu, batches } = require("./menu");
+const { menu, batches, cooking } = require("./menu");
 const capacity = p => 3;
+const warn = (s,p,message) => { p.notice=message; p.noticeUntil=s.time+2; };
 const fail = (s, cost) => {
   s.rep = Math.max(0, s.rep - cost);
   s.combo = 0;
@@ -28,7 +29,7 @@ function customers(s, r, dt) {
         case "eat":
           if (o.phase !== "eat") fail(s, 15);
           o.phase = "dirty";
-          o.order = [];
+          o.order = []; o.bill = 0;
           o.wait = 30;
           break;
         case "dirty":
@@ -38,7 +39,7 @@ function customers(s, r, dt) {
     });
   for (const slot of s.oven) {
     slot.wait -= dt;
-    if (slot.wait <= -14 && !slot.burned) {
+    if (slot.wait <= -(slot.grace ?? 14) && !slot.burned) {
       slot.burned = true;
       fail(s, 3);
     }
@@ -68,8 +69,9 @@ function table(s, p, o, room) {
     food = menu[name];
   o.order.splice(o.order.indexOf(name), 1);
   o.dishes.push(food.dish);
-  s.cash += food.price;
+  o.bill = (o.bill || 0) + food.price;
   if (!o.order.length) {
+    s.cash += o.bill; o.bill = 0;
     const fast = o.wait > o.limit * 0.55;
     s.combo = Math.min(4, s.combo + 1);
     s.cash += (fast ? 2 : 1) * s.combo;
@@ -115,6 +117,13 @@ function act(s, p, o, k, dt) {
     if (k.press) table(s, p, o, room);
     return;
   }
+  if (o.label === "Basura") {
+    if (k.press && bag.length) {
+      const item=bag.shift();
+      if(item.dirty || item.ready) s.sink.push(item.dirty || menu[item.name].dish);
+    }
+    return;
+  }
   if (o.label === "Bacha") {
     wash(s, p, k, dt);
     return;
@@ -124,6 +133,7 @@ function act(s, p, o, k, dt) {
     const kitchen = p.y < o.y;
     const deposit = a => kitchen ? a.ready : a.dirty;
     if (bag.some(deposit)) {
+      if(s.pass.length>=4) warn(s,p,"Pase lleno");
       while (s.pass.length < 4 && bag.some(deposit)) s.pass.push(bag.splice(bag.findIndex(deposit), 1)[0]);
     } else {
       const take = a => kitchen ? a.dirty : a.ready;
@@ -140,18 +150,19 @@ function act(s, p, o, k, dt) {
     if (!k.press) return;
     if (a && (a.prepared && a.lot || !a.ready && menu[a.name]?.path[a.step] === "Horno")) {
       if (s.oven.length < 3) {
-        s.oven.push({ name: a.lot || a.name, item: bag.shift(), wait: a.lot ? 15 : 4, duration: a.lot ? 15 : 4 });
-      }
+        const [duration,grace]=a.lot?[15,14]:(cooking[a.name]||[8,5]);
+        s.oven.push({ name: a.lot || a.name, item: bag.shift(), wait: duration, duration, grace });
+      } else warn(s,p,"Horno lleno");
       return;
     }
     const i = s.oven.findIndex(v => v.burned || v.wait <= 0);
-    if (i < 0) return;
+    if (i < 0) { warn(s,p,"Horno: aún no está listo"); return; }
     const v = s.oven[i];
     if (v.burned) { s.oven.splice(i, 1); return; }
     if (v.item.lot) s.stock[v.name] += batches[v.name][1];
     else {
       const dish = menu[v.name].dish;
-      if (!room || !s.clean[dish]) return;
+      if (!room || !s.clean[dish]) { warn(s,p,!room?"Inventario lleno (3/3)":"Sin platos limpios"); return; }
       s.clean[dish]--;
       bag.unshift({ ...v.item, ready: true, step: v.item.step + 1 });
     }
@@ -173,15 +184,16 @@ function act(s, p, o, k, dt) {
   const name = pending ? a.name : p.choice,
     recipe = menu[name],
     step = pending ? a.step : 0;
-  if (!recipe || recipe.path[step] !== o.label || (!pending && !room)) return;
+  if (!recipe || recipe.path[step] !== o.label) return;
+  if (!pending && !room) { warn(s,p,"Inventario lleno (3/3)"); return; }
   const last = step === recipe.path.length - 1;
-  if (last && !s.clean[recipe.dish]) return;
-  if (!pending && s.stock[name] === 0) return;
+  if (last && !s.clean[recipe.dish]) { warn(s,p,({taza:"Sin tazas limpias",plato:"Sin platos limpios",vaso:"Sin vasos limpios"})[recipe.dish]); return; }
+  if (!pending && s.stock[name] === 0) { warn(s,p,"Sin ingredientes"); return; }
   const duration = {
     Heladera: 0,
     Preparación: 2,
     Horno: 4,
-    Hornillas: 4,
+    Hornillas: /Wok/.test(name) ? 8 : name === "Ñoquis" ? 5 : 7,
     Cafetera: 1.8,
     Tortas: 1,
     Bebidas: 2.5,

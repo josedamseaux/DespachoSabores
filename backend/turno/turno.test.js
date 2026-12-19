@@ -79,7 +79,7 @@ test("23 productos, todos se pueden completar por sus estaciones", () => {
         service.act(s,p,o,{press:true},0.05);
         continue;
       }
-      for (let i = 0; i < 100 && !p.bag[0]?.ready; i++)
+      for (let i = 0; i < 220 && !p.bag[0]?.ready; i++)
         service.act(s, p, o, { press: i === 0, use: true }, 0.05);
     }
     assert.ok(p.bag[0].ready, name);

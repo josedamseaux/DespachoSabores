@@ -163,7 +163,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
             b + h - 5,
             (w * o.wait) / o.limit,
             7,
-            o.wait / o.limit < 0.3 ? "#e34226" : "#1b8861",
+            o.wait / o.limit < 0.3 ? "#e34226" : o.wait/o.limit<0.6 ? gold : "#1b8861",
           );
       }
     } else if (l === "Pared") {
@@ -362,6 +362,10 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
         text(title, tx, ty, gold, 21);
       }
     }
+    if (p === me && p.notice && (p.noticeUntil ?? 0)>s.time) {
+      const w=cMeasure(p.notice,20)+20, tx=Math.max(w/2+5,Math.min(995-w/2,x)), ty=Math.max(22,y-105);
+      rect(tx-w/2,ty-15,w,30,"#a63328"); text(p.notice,tx,ty,cream,20);
+    }
     const progress =
       p.progress ||
       (p === me && s.objects[p.target ?? -1]?.label === "Bacha" ? s.wash : 0);
@@ -392,12 +396,15 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     cream,
     29,
   );
-  line("♥ " + s.rep, 46, mint, 29, 1184);
+  line("VIDA " + s.rep + "/100", 46, s.rep<30?"#ff7866":mint, 24, 1140);
+  rect(1030,65,420,12,"#395553");
+  rect(1030,65,420*s.rep/100,12,s.rep<30?"#e34226":s.rep<60?gold:mint);
+  line("Limpios: platos "+s.clean.plato+" · tazas "+s.clean.taza+" · vasos "+s.clean.vaso, 96, cream, 17);
   line(s.cash + " €", 46, gold, 29, 1340);
-  line("HORNO", 110, mint, 22);
+  line("HORNO", 125, mint, 22);
   for (let i=0;i<3;i++) {
     const v=s.oven[i];
-    line(v ? v.name + " · " + (v.burned ? "Quemado" : v.wait>0 ? Math.ceil(v.wait)+" s" : "Listo · "+Math.max(0,Math.ceil(14+v.wait))+" s") : "—", 150+i*38, v?.burned ? red : v && v.wait<=0 ? mint : cream, 23);
+    line(v ? v.name + " · " + (v.burned ? "Quemado" : v.wait>0 ? Math.ceil(v.wait)+" s" : "Listo · "+Math.max(0,Math.ceil((v.grace ?? 14)+v.wait))+" s") : "—", 160+i*38, v?.burned ? red : v && v.wait<=0 ? mint : cream, 23);
   }
   const a = me.bag[0];
   if (a) line("LLEVAS", 302, mint, 22);

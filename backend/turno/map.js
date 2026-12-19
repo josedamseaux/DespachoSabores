@@ -3,6 +3,7 @@ const width = 1000,
   wall = 423;
 const blocks = [
   ["Depósito", 58, 99, 104, 185],
+  ["Basura", 950, 230, 64, 64],
   ["Bacha", 242, 53, 250, 94],
   ["Hornillas", 465, 53, 178, 94],
   ["Horno", 670, 53, 212, 94],

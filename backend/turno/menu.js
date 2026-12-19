@@ -13,14 +13,14 @@ const rows = [
   ["Yogurt con granola", 6, 1, "plato", "FP"],
   ["Avocado toast", 9, 3, "plato", "FPH"],
   ["Tostado jamón y queso", 8, 3, "plato", "FPH"],
-  ["Pollo crocante", 15, 4, "plato", "FPS"],
+  ["Pollo crocante", 15, 2, "plato", "FPS"],
   ["Hamburguesa", 14, 4, "plato", "FPS"],
   ["Tarta de calabaza", 11, 5, "plato", "FH"],
   ["Tarta de vegetales", 11, 5, "plato", "FH"],
   ["Wok de arroz yamaní", 13, 6, "plato", "FPS"],
   ["Wok de ternera", 16, 6, "plato", "FPS"],
   ["Wok de pollo", 15, 6, "plato", "FPS"],
-  ["Ñoquis", 14, 6, "plato", "FS"],
+  ["Ñoquis", 14, 2, "plato", "FS"],
   ["Moussaka", 18, 7, "plato", "FH"],
   ["Bombón de café", 7, 2, "plato", "T"],
   ["Carrot cake", 6, 2, "plato", "T"],
@@ -49,4 +49,5 @@ function inventory() {
     Object.entries(batches).map(([name, [count]]) => [name, count]),
   );
 }
-module.exports = { menu, batches, inventory };
+const cooking = {"Pan de cada día":[6,5],"Avocado toast":[9,5],"Tostado jamón y queso":[8,4],"Tarta de calabaza":[12,6],"Tarta de vegetales":[11,6],Moussaka:[15,7]};
+module.exports = { menu, batches, inventory, cooking };
