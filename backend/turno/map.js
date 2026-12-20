@@ -2,6 +2,7 @@ const width = 1000,
   height = 960,
   wall = 423;
 const blocks = [
+  ["Telefonillo", 940, 30, 42, 42],
   ["Depósito", 58, 99, 104, 185],
   ["Basura", 950, 230, 64, 64],
   ["Bacha", 242, 53, 250, 94],
@@ -54,8 +55,9 @@ function target(p, objects) {
   objects.forEach((o, i) => {
     if (
       o.label === "Pared" ||
+      (o.label === "Relevo" && p.zone !== o.zone && p.zone !== o.zone + 1) ||
       o.phase === "closed" ||
-      (o.label !== "Pase" && o.y < wall !== p.y < wall)
+      (o.label !== "Pase" && o.label !== "Relevo" && o.y < wall !== p.y < wall)
     )
       return;
     const d = distance(p, o);

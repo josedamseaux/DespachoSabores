@@ -1,8 +1,12 @@
 const { menu, batches, cooking } = require("./menu");
-const capacity = p => 3;
+const {settle} = require("./modes/tips");
+const {transfer} = require("./modes/chain");
+const capacity = p => (p.zone == null ? p.role === "Sala" : p.zone === 3) ? 4 : 3;
 const warn = (s,p,message) => { p.notice=message; p.noticeUntil=s.time+2; };
-const fail = (s, cost) => {
-  s.rep = Math.max(0, s.rep - cost);
+const fail = (s, cost, reason, o) => {
+  const actual=Math.min(s.rep,cost);
+  s.rep -= actual;
+  if(actual){s.penalties[reason]=(s.penalties[reason]||0)+actual; s.losses.push({time:s.time,amount:actual,x:o?.x??500,y:o?.y??400,reason});}
   s.combo = 0;
 };
 const guests = ["Tony Dente","La Fisulena","Agustin","El marido de Pampita","Alberto Fernandez","Milei","Crisitna fernandez","Damian","Paloma","Mica","Franquito"];
@@ -20,6 +24,19 @@ function customers(s, r, dt) {
   s.objects
     .filter((o) => o.phase)
     .forEach((o, i) => {
+      if (r.party) {
+        if (o.phase === "walking") {
+          o.wait -= dt;
+          if (o.wait <= 0) {
+            o.phase = "ask";
+            o.limit = r.patience;
+            o.wait = s.endsAt - s.time;
+          }
+        } else if (o.phase === "ask" || o.phase === "order") {
+          o.wait = Math.max(0, s.endsAt - s.time);
+        }
+        return;
+      }
       if (o.phase === "closed" && i < r.count) {
         o.phase = "free";
         o.wait = i * 3;
@@ -42,20 +59,21 @@ function customers(s, r, dt) {
         case "ask":
         case "order":
         case "eat":
-          if (o.phase !== "eat") fail(s, o.style==="Exigente"?20:15);
+          if (o.phase !== "eat") { fail(s, o.style==="Exigente"?20:15,"Clientes perdidos",o); s.lost++; }
+          o.credits=[];
           o.phase = "dirty"; o.guest="";
           o.order = []; o.bill = 0;
           o.wait = 30;
           break;
         case "dirty":
-          fail(s, 5);
+          fail(s, 5,"Mesas sucias",o);
           o.wait = 30;
       }
     });
   if(s.fire){
     s.damage+=dt;
     while(s.damage>=3){
-      fail(s,2);
+      fail(s,2,"Incendios",s.objects.find(o=>o.label==="Horno"));
       s.damage-=3;
     }
   }
@@ -64,20 +82,28 @@ function customers(s, r, dt) {
     if(slot.wait <= -(slot.grace ?? 14)-8) s.fire=true;
     if (slot.wait <= -(slot.grace ?? 14) && !slot.burned) {
       slot.burned = true;
-      fail(s, 3);
+      fail(s, 3,"Comida quemada",s.objects.find(o=>o.label==="Horno"));
+      if(s.stats[slot.owner]) s.stats[slot.owner].burned++;
     }
   }
 }
 function table(s, p, o, room) {
   if (o.phase === "ask") {
     o.phase = "order";
+    s.stats[p.id].orders++;
+    if (s.mode === "tips") o.takenBy = p.id;
     p.choice = o.order[0];
     return;
   }
   if (o.phase === "dirty") {
+    if (s.chain) {
+      for (const dish of o.dishes) s.clean[dish]++;
+      o.dishes = [];
+    }
     while (o.dishes.length && p.bag.length < capacity(p)) p.bag.push({ dirty: o.dishes.shift() });
     if (!o.dishes.length) {
       o.phase = "free";
+      s.stats[p.id].tables++;
       o.wait = s.rush === "punta" ? 1 : s.rush === "descanso" ? 15 : 4;
     }
     return;
@@ -85,22 +111,39 @@ function table(s, p, o, room) {
   if (o.phase !== "order") return;
   const i = p.bag.findIndex((a) => a.ready && o.order.includes(a.name));
   if (i < 0) {
-    if (p.bag.some((a) => a.ready)) fail(s, 5);
+    if (p.bag.some((a) => a.ready)) fail(s, 5,"Pedido incorrecto",o);
     return;
   }
-  const { name } = p.bag.splice(i, 1)[0],
+  const item = p.bag.splice(i, 1)[0], {name}=item,
     food = menu[name];
   o.order.splice(o.order.indexOf(name), 1);
   o.dishes.push(food.dish);
   o.bill = (o.bill || 0) + food.price;
+  s.stats[p.id].delivered++;
+  (o.credits ||= []).push({price:food.price,ids:[...new Set([...(item.workers||[]),p.id])],washer:item.washer});
+  if (s.mode === "tips") {
+    const credit = o.credits.at(-1);
+    credit.dish = food.dish;
+    credit.cooks = item.workers || [];
+    credit.deliveredBy = p.id;
+  }
   if (!o.order.length) {
     const before=s.cash;
     s.cash += o.bill + (o.style==="Generoso"?4:o.style==="Con prisa"?2:0); o.bill = 0;
     const fast = o.wait > o.limit * 0.55;
+    if (s.mode === "tips") settle(s,o,fast);
     s.combo = Math.min(4, s.combo + 1);
     s.cash += (fast ? 2 : 1) * s.combo;
     s.rep = Math.min(100, s.rep + (fast ? 5 : 2));
     o.paid=s.cash-before;
+    // Allocate each paid item equally among its recorded contributors, including its washer.
+    let remaining=o.paid*100;
+    for(const [index,credit] of (o.credits||[]).entries()){
+      const ids=[...new Set([...credit.ids,credit.washer].filter(id=>s.stats[id]))];
+      const cents=index===o.credits.length-1?remaining:Math.min(remaining,Math.round(o.paid*100*credit.price/(o.credits.reduce((n,c)=>n+c.price,0)))); remaining-=cents;
+      ids.forEach((id,i)=>s.stats[id].earned+=Math.floor(cents/ids.length)+(i<cents%ids.length?1:0));
+    }
+    o.credits=[];
     o.paidAt=s.time;
     p.served++;
     s.served++;
@@ -130,10 +173,16 @@ function wash(s, p, k, dt) {
   if (!k.use || !s.sink.length || s.washer) return;
   s.washer = p.id;
   s.wash +=
-    (dt * (p.role === "Bachero" ? 1.4 : 1)) /
+    (dt * (p.id === "alejo" ? 1.5 : p.role === "Bachero" ? 1.4 : 1)) /
     { plato: 2, taza: 1.5, vaso: 1 }[s.sink[0]];
   if (s.wash >= 1) {
-    s.clean[s.sink.shift()]++;
+    const dish=s.sink.shift(); s.clean[dish]++;
+    (s.washedBy ||= {plato:[],taza:[],vaso:[]})[dish].push(p.id);
+    s.stats[p.id].washed++;
+    if (s.washTips?.[dish] > 0) {
+      s.washTips[dish]--;
+      if (p.id !== "alejo") s.stats[p.id].tips++;
+    }
     s.wash = 0;
   }
 }
@@ -142,6 +191,10 @@ function act(s, p, o, k, dt) {
     room = bag.length < capacity(p);
   if (o.phase) {
     if (k.press) table(s, p, o, room);
+    return;
+  }
+  if (o.label === "Relevo") {
+    if (k.press) transfer(s,p,o,room);
     return;
   }
   if (o.label === "Basura") {
@@ -200,7 +253,7 @@ function act(s, p, o, k, dt) {
         s.foam+=dt;
         if(s.foam>=3.999999){
           s.oven=s.oven.filter(v=>!v.burned);
-          s.fire=false;
+          s.fire=false; s.stats[p.id].fires++;
           s.foam=s.damage=0;
         }
       }
@@ -212,7 +265,7 @@ function act(s, p, o, k, dt) {
     if (a && (a.prepared && a.lot || !a.ready && menu[a.name]?.path[a.step] === "Horno")) {
       if (s.oven.length < 3) {
         const [duration,grace]=a.lot?[15,14]:(cooking[a.name]||[8,5]);
-        s.oven.push({ name: a.lot || a.name, item: bag.shift(), wait: duration, duration, grace });
+        s.oven.push({ name: a.lot || a.name, item: bag.shift(), wait: duration, duration, grace, owner:p.id });
       } else warn(s,p,"Horno lleno");
       return;
     }
@@ -224,7 +277,8 @@ function act(s, p, o, k, dt) {
       const dish = menu[v.name].dish;
       if (!room || !s.clean[dish]) { warn(s,p,!room?"Inventario lleno (3/3)":"Sin platos limpios"); return; }
       s.clean[dish]--;
-      bag.unshift({ ...v.item, ready: true, step: v.item.step + 1 });
+      const item={ ...v.item, ready: true, step: v.item.step + 1 };
+      finish(s,p,item,dish,v.owner); bag.unshift(item);
     }
     s.oven.splice(i, 1);
     return;
@@ -282,13 +336,28 @@ function act(s, p, o, k, dt) {
     bag.unshift({ name });
   }
   bag[0].step = step + 1;
+  (bag[0].workers ||= []).push(p.id);
   if (last) {
     bag[0].ready = true;
     s.clean[recipe.dish]--;
+    finish(s,p,bag[0],recipe.dish);
   }
+}
+function finish(s,p,item,dish,owner=p.id){
+  (item.workers ||= []).push(owner,p.id);
+  const queue=s.washedBy?.[dish];
+  // Initially clean dishes have no player credit.
+  if(queue?.length && s.clean[dish]<queue.length) item.washer=queue.shift();
+  const stats=s.stats[owner]||s.stats[p.id];
+  stats[dish==="plato"?"cooked":"drinks"]++;
 }
 function discard(s, p) {
   if (!p.bag.length) return;
+  if (s.chain) {
+    const item = p.bag.shift();
+    if (item.ready) s.clean[menu[item.name].dish]++;
+    return;
+  }
   const { distance } = require("./map");
   for (const r of [35, 48, 62]) for (let i = 0; i < 8; i++) {
     const x = p.x + Math.cos(i * Math.PI / 4) * r, y = p.y + Math.sin(i * Math.PI / 4) * r;
@@ -301,4 +370,4 @@ function discard(s, p) {
     return;
   }
 }
-module.exports = { capacity, customers, select, act, discard };
+module.exports = { arrive, capacity, customers, select, act, discard };

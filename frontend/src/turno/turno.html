@@ -1,61 +1,193 @@
-<main [class.playing]="state()?.status==='play'">
-  <header>
-    <b>✦ DESPACHO SABORES</b><span>SUPERVIVENCIA　/　{{code() || "01"}}</span>
-  </header>
-  <div id="board" [hidden]="state()?.status!=='play'"></div>
-  @if(state();as s){ @if(s.status==='play'){
-  <footer>WASD · Mover　　 E · Usar　　 Shift · Impulso　　 X · Soltar　 F · Lanzar <button (click)="toggleMusic()">{{music() ? "Silenciar música" : "Activar música"}}</button> <label>Vol. <input type="range" min="0" max="100" [value]="volume()" (input)="volume.set(+$any($event.target).value)" aria-label="Volumen música" /></label> <button (click)="toggleEffects()">{{effects() ? "Silenciar efectos" : "Activar efectos"}}</button></footer>
-  }@else{
-  <section>
-    @if(s.status==='over'){<small>FIN DEL TURNO</small>
-    <h1>{{s.cash}} €</h1>
-    <p>
-      {{s.served}} mesas · {{s.time.toFixed(0)}} segundos · Ronda {{s.wave}}
-    </p>
-    } @else{<small>CÓDIGO DE SALA</small>
-    <h1>{{code()}}</h1>
-    } @for(p of s.players;track p.id){
-    <p>{{p.name}} · {{p.role}} @if(s.status==="over"){ — {{p.title}} } @if($first){★}</p>
-    } @if(s.players[0]?.id===socket.id){<button (click)="socket.emit('start')">
-      {{s.status==='over'?'Otra partida':'Abrir restaurante'}}</button
-    >} @else{
-    <p>Esperando al anfitrión…</p>
-    } <button class="soft" (click)="leave()">Salir</button>
-  </section>
-  } }@else{
-  <section>
-    <small>SIN GLUTEN　·　1–4 JUGADORES</small>
-    <h1>Despacho<br />Sabores</h1>
-    <input #name aria-label="Nombre" placeholder="Tu nombre" maxlength="12" />
-    <div>
-      @for(r of ['Cocina','Bachero','Sala','Barra'];track r){<button
-        [class.soft]="role!==r"
-        (click)="role=r"
-      >
-        {{r}}</button
-      >}
-    </div>
-    <button [disabled]="busy()" (click)="join(name.value,'')">
-      Crear sala privada
-    </button>
-    <div>
-      <input
-        #pin
-        (input)="0"
-        aria-label="Código"
-        placeholder="Código"
-        maxlength="6"
-      /><button
-        class="soft"
-        [disabled]="busy()||!pin.value.trim()"
-        (click)="join(name.value,pin.value)"
-      >
-        Unirme
-      </button>
-    </div>
-    @if(error()){
-    <p role="alert">{{error()}}</p>
+<main [class.playing]="state()?.status === 'play'">
+  @if (state(); as s) {
+    <header>
+      <b>✦ DESPACHO DE SABORES</b><span>{{ description(s.mode).name }}　/　{{ code() }}</span>
+    </header>
+  }
+  <div class="stage" [hidden]="state()?.status !== 'play'">
+    <div id="board"></div>
+    @if (state(); as s) {
+      @if (s.status === 'play' && s.bossId === socket.id) {
+        <director-panel [state]="s" (use)="power($event)" />
+      }
     }
-  </section>
+  </div>
+  @if (state(); as s) {
+    @if (s.status === 'play') {
+      <footer>
+        @if (s.bossId === socket.id) {
+          1–6 · Incidentes
+        } @else {
+          WASD · Mover　 E · Usar　 R · Pedido　 Q · Bandeja　 Shift · Impulso　 X ·
+          {{ s.chain ? 'Descartar' : 'Soltar' }}　 F · Lanzar
+        }
+        <button (click)="toggleMusic()">{{ music() ? 'Silenciar música' : 'Activar música' }}</button>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          [value]="volume()"
+          (input)="volume.set(+$any($event.target).value)"
+          aria-label="Volumen música"
+        />
+        <button (click)="toggleEffects()">
+          {{ effects() ? 'Silenciar efectos' : 'Activar efectos' }}
+        </button>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          [value]="effectsVolume()"
+          (input)="effectsVolume.set(+$any($event.target).value)"
+          aria-label="Volumen efectos"
+        />
+        @if (s.players[0]?.id === socket.id) {
+          <button (click)="toLobby()" title="Terminar la partida y volver a la sala">
+            Volver a sala
+          </button>
+        }
+        <button (click)="fullscreen()" aria-label="Pantalla completa">⛶</button>
+      </footer>
+    } @else {
+      <section [class.results]="s.status === 'over'">
+        @if (s.status === 'over') {
+          <small>FIN DEL TURNO · {{ description(s.mode).name }}</small>
+          <h1>{{ s.result || s.cash + ' €' }}</h1>
+          @if (s.mode === 'tips') {
+            <h2>Propinas</h2>
+            @for (p of s.players; track p.id) {
+              <p>{{ p.name }} · {{ s.stats[p.id].tips }} €</p>
+            }
+          }
+          @if (s.director) {
+            <p>{{ s.stats[s.bossId!]?.name }} · {{ s.director.uses }} incidentes</p>
+          }
+          <p>
+            {{ s.served }} mesas · {{ s.time.toFixed(0) }} segundos ·
+            {{ s.result ? s.cash + ' €' : 'Ronda ' + s.wave }}
+          </p>
+          <p>{{ s.lost }} clientes perdidos · {{ s.rep }}/100 reputación</p>
+        } @else {
+          <mode-icon [mode]="s.mode" />
+          @if (s.players[0]?.id === socket.id) {
+            <select aria-label="Cambiar modo" (change)="configure($any($event.target).value)">
+              @for (m of modes; track m.id) {
+                <option [value]="m.id" [selected]="s.mode === m.id">{{ m.name }} · {{ m.count }}</option>
+              }
+            </select>
+          } @else {
+            <h2>{{ description(s.mode).name }}</h2>
+          }
+          <p>{{ description(s.mode).rules }}</p>
+          <small>CÓDIGO DE SALA</small>
+          <h1>{{ code() }}</h1>
+          @if (s.message && s.players.length < s.minPlayers) {
+            <p role="alert">{{ s.message }}</p>
+          }
+          @for (p of s.players; track p.id) {
+            <p>
+              {{ p.name }} · {{ s.bossId === p.id ? 'Encargado' : p.role }}
+              @if ($first) {
+                ★
+              }
+            </p>
+          }
+          @if (s.mode === 'manager' && s.players[0]?.id === socket.id) {
+            <label
+              >Encargado
+              <select aria-label="Encargado" (change)="configure(s.mode, $any($event.target).value)">
+                @for (p of s.players; track p.id) {
+                  <option [value]="p.id" [selected]="s.bossId === p.id">{{ p.name }}</option>
+                }
+              </select>
+            </label>
+          }
+        }
+        @if (s.players[0]?.id === socket.id) {
+          <button [disabled]="s.players.length < s.minPlayers" (click)="socket.emit('start')">
+            @if (s.players.length < s.minPlayers) {
+              Esperando jugadores · {{ s.players.length }}/{{ s.minPlayers }}
+            } @else {
+              {{ s.status === 'over' ? 'Otra partida' : 'Abrir restaurante' }}
+            }
+          </button>
+          @if (s.status === 'over') {
+            <button class="soft" (click)="configure(s.mode, s.bossId)">Volver a la sala</button>
+          }
+        } @else {
+          <p>Esperando al anfitrión…</p>
+        }
+        <button class="soft" (click)="leave()">Salir</button>
+        @if (s.status === 'over') {
+          @if (!s.chain) {
+            <p>Alejo · {{ s.alejoCalls }} llamadas · {{ s.alejoSpent }} € gastados</p>
+          }
+          <h2>Contribución económica</h2>
+          @for (p of rows(s); track p.id) {
+            <p>
+              {{ p.name }} · {{ (p.earned / 100).toFixed(2) }} € ·
+              {{ s.cash + s.alejoSpent ? (p.earned / (s.cash + s.alejoSpent)).toFixed(1) : 0 }}%
+            </p>
+            <progress [value]="p.earned" [max]="(s.cash + s.alejoSpent) * 100 || 1"></progress>
+          }
+          <h2>Estadísticas individuales</h2>
+          <div class="stats-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Actividad</th>
+                  @for (p of rows(s); track p.id) {
+                    <th>{{ p.name }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (
+                  metric of [
+                    ['Platos cocinados', 'cooked'],
+                    ['Productos servidos', 'delivered'],
+                    ['Bebidas', 'drinks'],
+                    ['Vajilla lavada', 'washed'],
+                    ['Mesas limpiadas', 'tables'],
+                    ['Comandas tomadas', 'orders'],
+                    ['Charcos limpiados', 'spills'],
+                    ['Incendios apagados', 'fires'],
+                    ['Comida quemada', 'burned'],
+                    ['Lanzamientos', 'throws'],
+                    ['Empujones', 'pushes'],
+                  ];
+                  track metric[1]
+                ) {
+                  <tr>
+                    <th>{{ metric[0] }}</th>
+                    @for (p of rows(s); track p.id) {
+                      <td>{{ $any(p)[metric[1]] }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <h2>Premios del turno</h2>
+          @for (a of s.awards; track a.key + a.id) {
+            <p>
+              <b>{{ a.title }}</b
+              ><br />{{ a.name }} · {{ a.value }} {{ awardUnit(a.key) }}
+            </p>
+          }
+          @for (p of s.players; track p.id) {
+            @if (p.title) {
+              <p>{{ p.name }} · {{ p.title }}</p>
+            }
+          }
+          <h2>Reputación perdida</h2>
+          @for (entry of penalties(s); track entry[0]) {
+            <p>{{ entry[0] }} · −{{ entry[1] }}</p>
+          }
+        }
+      </section>
+    }
+  } @else {
+    <game-entrance [busy]="busy()" [error]="error()" (reset)="error.set('')" (enter)="join($event)" />
   }
 </main>

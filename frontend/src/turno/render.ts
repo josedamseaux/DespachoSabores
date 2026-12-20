@@ -19,6 +19,8 @@ export function mount(read: () => State | null, id: () => string | undefined) {
     scene: {
       create(this: Phaser.Scene) {
         this.game.canvas.style.width = "100%";
+        this.game.canvas.style.height = "auto";
+        this.game.canvas.style.display = "block";
         layer = this.textures.createCanvas("room", 1480, 960)!;
         this.add.image(0, 0, "room").setOrigin(0);
       },
@@ -99,22 +101,6 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     [0, 953, 1000, 7],
   ])
     rect(x, y, w, h, wood);
-  function plant(x: number, y: number) {
-    dot(x, y, 20, wood);
-    dot(x, y, 17, "#513722");
-    for (let i = 0; i < 8; i++)
-      dot(
-        x + Math.sin(i * 2.4) * 12,
-        y + Math.cos(i * 2.4) * 12,
-        8,
-        i % 2 ? "#367452" : "#94ad47",
-      );
-    dot(x, y, 8, "#bcce60");
-  }
-  plant(952, 44);
-  plant(952, 146);
-  plant(52, 913);
-  plant(950, 592);
   const caption = (x: number, y: number, t: string, bg = ink) => {
     const w = cMeasure(t, 18) + 20;
     rect(x - w / 2, y - 13, w, 26, bg);
@@ -145,9 +131,9 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       text(l, x, y - 9, ink, 18);
       if (phase === "closed") {
         rect(a - 4, b - 20, w + 8, h + 45, "#ba81416e");
-        text("Cerrada", x, y + 15, ink, 16);
       } else {
         const tag: Record<string, string> = {
+          decorate:"🎈  E", reserved:"✓", party:"🎉",
           walking:"Llegando",
           ask: "¡Comanda!",
           order: "Servir",
@@ -156,28 +142,50 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
           free: "Lista",
         };
         caption(x, y + 15, tag[phase] || "", phase === "dirty" ? red : teal);
-        if (phase==="ask" || phase==="order" || phase==="eat"){
-          const title=[o.guest,o.style].filter(Boolean).join(" · ");
-          const cx=Math.max(130,Math.min(870,x));
-          rect(cx-125,b-58,250,25,ink);
-          c.font="bold 17px Arial"; c.textAlign="center"; c.fillStyle=cream;
-          c.fillText(title,cx,b-39,242);
+        if (o.party && phase!=="decorate" && phase!=="dirty" && phase!=="free"){
+          for(const dx of [-1,1]){
+            const u=x+dx*71;
+            rect(u,b-27,2,34,wood);
+            dot(u,b-31+Math.sin(s.time*3+i)*3,13,dx>0?red:teal);
+            dot(u-4,b-35+Math.sin(s.time*3+i)*3,3,cream);
+          }
+          if (o.label==="Mesa 1" && s.party?.index===4) {
+            text("🎂",x,y+11,ink,44);
+            rect(x-74,b-64,148,16,ink);
+            rect(x-26,b-61,52,10,"#32c987");
+            rect(x-72+s.party.beat*140,b-67,5,21,cream);
+          }
         }
-        if (["order", "ask", "eat"].includes(phase))
+        if (phase==="ask" || phase==="order" || phase==="eat"){
+          const title=o.guest || "";
+          const cx=Math.max(130,Math.min(870,x));
+          c.font="bold 17px Arial"; c.textAlign="center"; c.fillStyle=cream;
+          c.save(); c.strokeStyle=ink; c.lineWidth=2.5; c.lineJoin="round";
+          c.strokeText(title,cx,b-39,242); c.fillText(title,cx,b-39,242); c.restore();
+        }
+        if (["order", "ask", "eat","party"].includes(phase))
           person(x - 46, b - 1, colors[i % 4], false);
-        if (["ask", "order"].includes(phase))
-          rect(
-            a,
-            b + h - 5,
-            (w * o.wait) / o.limit,
-            7,
-            o.wait / o.limit < 0.3 ? "#e34226" : o.wait/o.limit<0.6 ? gold : "#1b8861",
-          );
+        if (["ask", "order"].includes(phase)) {
+          const ratio=Math.max(0,Math.min(1,o.wait/o.limit));
+          const color=ratio<.1?"#e34226":ratio<.3?"#ed852c":ratio<.6?gold:"#1b8861";
+          rect(a,b+h-5,w,16,ink); rect(a+2,b+h-3,(w-4)*ratio,12,color);
+          text(ratio<.1?"😡":ratio<.3?"😠":ratio<.6?"😐":"😊",x+w/2-12,b-12,ink,28);
+          if(ratio<.1 && Math.floor(s.time*3)%2===0){c.strokeStyle=color;c.lineWidth=4;c.strokeRect(a,b,w,h);}
+        }
       }
     } else if (l === "Pared") {
       rect(a, b, w, h, teal);
       rect(a, b, w, 7, wood);
       for (let j = 0; j < w; j += 30) rect(a + j, b, 2, h, "#123836");
+    } else if (l === "Relevo") {
+      const vertical = h>w;
+      card(a,b,w,h,"#e79c43");
+      for(let j=0;j<3;j++){
+        const u=x+(vertical?0:(j-1)*58), v=y+(vertical?(j-1)*53:0);
+        const item=o.tray?.[j];
+        if(item) icon(item,u,v);
+        else text(vertical?"➜":"▼",u,v,ink,24);
+      }
     } else {
       card(
         a,
@@ -188,6 +196,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
           ? "#bd7950"
           : "#b2c4bf",
       );
+      if(l === "Telefonillo"){rect(x-12,y-17,24,34,cream);rect(x-10,y-12,7,24,ink);dot(x+6,y+9,5,s.alejo?gold:s.alejoAvailable?mint:red);text(s.alejo?Math.ceil(s.alejo.until-s.time)+"s":s.alejoNext>s.time?Math.ceil(s.alejoNext-s.time)+"s":"100 €",x-25,y+40,ink,17);}
       if (l === "Depósito") {
         for (let j = 0; j < 3; j++) {
           rect(a + 4, b + j * 51 + 4, w - 8, 43, "#663c29");
@@ -252,14 +261,25 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
           dot(a + 38 + j * 41, b + 9, 4, gold);
         }
       }
-      if (l === "Tortas" || l === "Bebidas")
-        for (let j = 0; j < 6; j++) {
-          const u = a + 29 + j * 40;
-          rect(u - 12, b + 7, 24, 22, [red, cream, gold, mint][j % 4]);
-          rect(u - 12, b + 13, 24, 4, cream);
-          dot(u, b + 6, 5, l === "Tortas" ? red : teal);
+      if (l === "Tortas") {
+        rect(a+5,b+4,w-10,h-8,"#e9cda6");
+        for(let j=0;j<5;j++){
+          const u=a+27+j*49;
+          dot(u,y+4,19,cream);
+          rect(u-14,y-10,28,21,["#855036","#e5a84e","#a96b45","#f0d26c","#73402d"][j]);
+          rect(u-14,y-3,28,4,cream); rect(u-14,y-12,28,5,"#fff1d7");
+          dot(u,y-12,4,red);
         }
-      caption(
+      }
+      if (l === "Bebidas") {
+        rect(a+5,b+4,w-10,h-8,"#456d79");
+        for(let j=0;j<7;j++){
+          const u=a+23+j*38;
+          rect(u-5,y-20,10,9,cream); rect(u-10,y-12,20,30,["#f0a332","#b94957","#80bb68","#f5d96b"][j%4]);
+          rect(u-10,y-3,20,9,"#f6ead3"); rect(u-7,y-10,3,24,"#ffffff55");
+        }
+      }
+      if (!["Preparación", "Tortas", "Bebidas", "Cafetera"].includes(l)) caption(
         x,
         l === "Pase" ? y - 30 : b + h - 15,
         l === "Bacha" ? (s.broken?"Averiada · Mantén E":l + " · " + s.sink.length) : l === "Pase" ? l + " · " + s.pass.length + "/4" : l,
@@ -282,7 +302,8 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     const n = a.name || "";
     dot(x, y, 24, a.dirty ? "#a65b38" : a.ready ? "#248653" : "#d49a24");
     dot(x, y, 20, "#fff5d5");
-    if (a.dirty) {
+    if (a.cake) text(a.cake==="dough"?"🥣":a.cake==="base"?"🥧":"🎂",x,y,ink,28);
+    else if (a.dirty) {
       dish(x, y + 3);
       dot(x - 4, y, 6, wood);
       dot(x + 6, y - 4, 4, wood);
@@ -304,13 +325,13 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       rect(x - 9, y - 9, 18, 23, teal);
       rect(x - 6, y - 5, 12, 16, "#ff9623");
       rect(x + 3, y - 17, 4, 14, red);
-    } else if (/Carrot|Bombón|Rogel|Lemon/.test(n)) {
+    } else if (/Carrot|Bombón|Rogel|Lemon|frutos rojos/.test(n)) {
       rect(x - 14, y - 7, 28, 18, wood);
       rect(x - 14, y, 28, 4, cream);
       rect(x - 14, y - 9, 28, 4, gold);
       dot(x, y - 11, 5, red);
-    } else if (/Pan|toast|Tostado|Hamburguesa|Pollo|Tarta|Wok|Ñoquis|Moussaka|Yogurt/.test(n)) {
-      const glyph = /Hamburguesa/.test(n) ? "🍔" : /Pollo/.test(n) ? "🍗" : /Tarta|Moussaka/.test(n) ? "🥧" : /Wok/.test(n) ? "🍚" : /Ñoquis/.test(n) ? "🍝" : /Yogurt/.test(n) ? "🥣" : /toast|Tostado/.test(n) ? "🥪" : "🥖";
+    } else if (/Pan|toast|Tostado|Hamburguesa|Pollo|Tarta|Wok|Ñoquis|Moussaka|Yogurt|Papas/.test(n)) {
+      const glyph = /Papas/.test(n) ? "🥔" : /Hamburguesa/.test(n) ? "🍔" : /Pollo/.test(n) ? "🍗" : /Tarta|Moussaka/.test(n) ? "🥧" : /Wok/.test(n) ? "🍚" : /Ñoquis/.test(n) ? "🍝" : /Yogurt/.test(n) ? "🥣" : /toast|Tostado/.test(n) ? "🥪" : "🥖";
       text(glyph,x,y,ink,28);
     } else if (!a.ready) {
       rect(x - 11, y - 8, 22, 22, wood);
@@ -324,7 +345,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       dot(x + 5, y - 6, 5, red);
     }
     if (!a.dirty) {
-      const next = a.supply ? "Reponer" : a.lot ? (a.prepared ? "Horno" : "Preparar") : a.ready ? "Listo" : nextStep(a);
+      const next = a.cake ? a.cake==="dough"?"Horno":a.cake==="base"?"Decora":"Mesa 1" : a.supply ? "Reponer" : a.lot ? (a.prepared ? "Horno" : "Preparar") : a.ready ? "Listo" : nextStep(a);
       if (next) { rect(x-28,y+15,56,15,a.ready?"#248653":"#8b531b"); text(next,x,y+22,"#fff",11); }
     }
   }
@@ -332,12 +353,36 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     const n=a.name||"";
     if (/Pan|Tarta|Moussaka/.test(n)) return "Horno";
     if (/Yogurt/.test(n)) return "Preparar";
-    if (/toast|Tostado/.test(n)) return a.step===1?"Preparar":"Horno";
+    if (/toast|Tostado|Papas/.test(n)) return a.step===1?"Preparar":"Horno";
     if (/Pollo|Hamburguesa|Wok/.test(n)) return a.step===1?"Preparar":"Cocinar";
     if (/Ñoquis/.test(n)) return "Cocinar";
     return "Preparar";
   }
-  for (const v of s.spills || []) { c.fillStyle="#65b9cc88"; c.beginPath(); c.ellipse(v.x,v.y,27,15,0,0,Math.PI*2); c.fill(); }
+  if(s.chain){
+    const labels=["1 · Heladera","2 · Preparación","3 · Cocción","4 · Sala"];
+    [151,458,800,510].forEach((x,j)=>{
+      caption(x,j===3?504:376,labels[j],me.zone===j?red:teal);
+    });
+  }
+  if(s.party){
+    const b=s.party;
+    const aim=b.index===3 ? s.fire||s.oven.length?"Horno":s.pass.length?"Pase":
+      b.cake==="mix"?"Preparación":b.cake==="dough"?"Horno":b.cake==="base"?"Tortas":"Mesa 1"
+      : b.index===4?"Mesa 1":b.index===5 && (s.sink.length||me.bag.length)?"Bacha":"";
+    const o=s.objects.find(o=>o.label===aim);
+    if(o && !s.floor.some(f=>f.item.cake)){
+      c.lineWidth=5;c.strokeStyle="#ea523a";
+      c.strokeRect(o.x-o.w/2-5,o.y-o.h/2-5,o.w+10,o.h+10);
+      text("★",o.x-28,Math.max(28,o.y-o.h/2-28+6*Math.sin(s.time*6)),red,38);
+    }
+    for (let j=0;j<25;j++) {
+      const x=j*40;
+      if(x>=160 && x<330) continue;
+      rect(x,406,40,2,ink);
+      for(let k=0;k<8;k++) rect(x+k*2,408+k*3,32-4*k,3,[gold,red,mint,"#ed89ab"][j%4]);
+    }
+  }
+  for (const v of s.spills || []) { c.fillStyle="#65b9cc88"; c.beginPath(); c.ellipse(v.x,v.y,27,15,0,0,Math.PI*2); c.fill(); if(v.work>0){rect(v.x-30,v.y+19,60,10,ink);rect(v.x-28,v.y+21,56*Math.min(1,v.work/1.5),6,mint);} }
   // Entrada y recorrido por los pasillos libres del comedor.
   rect(0,622,14,68,wood);
   rect(0,628,10,56,teal);
@@ -386,16 +431,18 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     });
   }
   for (const v of s.floor) icon(v.item,v.x,v.y);
-  for (const p of [...s.players].sort(
+  for (const p of [...s.players,...(s.alejo?[s.alejo]:[])].sort(
     (a, b) => Number(a === me) - Number(b === me),
   )) {
+    if(p.manager) continue;
     const { x, y } = p;
     if (p === me) {
       dot(x, y + 5, 23, ink);
       dot(x, y + 5, 20, gold);
     }
-    person(x, y, colors[p.slot], p.role === "Cocina" || p.role === "Bachero");
-    if (p !== me && !p.bag.length)
+    person(x, y, colors[p.slot] || "#42936f", p.role === "Cocina" || p.role === "Bachero");
+    if(p.id==="alejo") text("Alejo · "+Math.ceil((s.alejo?.until??s.time)-s.time)+"s",x,Math.max(20,y-52),ink,18);
+    if (p !== me && p.id!=="alejo" && !p.bag.length)
       caption(
         Math.min(922, Math.max(78, x)),
         Math.max(14, y - 50),
@@ -445,6 +492,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     caption(o.x,o.y-60-85*t,"+"+o.paid+" €",teal);
     c.restore();
   }
+  for(const loss of s.losses){const age=s.time-loss.time;c.save();c.globalAlpha=Math.min(1,(2-age)*2);caption(loss.x,Math.max(25,loss.y-45-age*30),"−"+loss.amount,red);c.restore();}
   rect(1000, 0, 480, 960, "#102e30");
   function line(
     t: string,
@@ -459,22 +507,24 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     c.font = "bold " + size + "px Arial";
     c.fillText(t, x, y, max);
   }
+  const remaining = s.endsAt==null ? Math.floor(s.time) : Math.max(0, Math.ceil(s.endsAt-s.time));
   line(
-    Math.floor(s.time / 60) +
+    Math.floor(remaining / 60) +
       ":" +
-      String(Math.floor(s.time % 60)).padStart(2, "0"),
+      String(remaining % 60).padStart(2, "0"),
     46,
-    cream,
+    s.endsAt!=null && remaining<16 ? "#ff947d" : cream,
     29,
   );
   line("VIDA " + s.rep + "/100", 46, s.rep<30?"#ff7866":mint, 24, 1140);
-  rect(1030,65,420,12,"#395553");
+  rect(1030,65,420,12,s.losses.some(e=>s.time-e.time<.6)?"#e34226":"#395553");
   rect(1030,65,420*s.rep/100,12,s.rep<30?"#e34226":s.rep<60?gold:mint);
   ([ ["Platos",s.clean.plato,12], ["Tazas",s.clean.taza,6], ["Vasos",s.clean.vaso,8] ] as [string,number,number][]).forEach(([name,n,max],i)=>{
     const x=1030+i*140;
     line(name+" "+n+"/"+max,103,n===0?red:n/max<=.33?gold:mint,20,x,132);
   });
   line(s.cash + " €", 46, gold, 29, 1340);
+  if(me.manager) return;
   line("HORNO", 135, mint, 22);
   if(s.rush!=="normal") line(s.rush==="aviso"?"¡Hora punta en breve!":s.rush==="punta"?"HORA PUNTA":"Descanso", 135, gold, 18, 1160,290);
   for (let i=0;i<3;i++) {
@@ -490,12 +540,25 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
   }
   const a = me.bag[0];
   if (a) line("LLEVAS", 302, mint, 22);
+  if(s.party && !a && s.party.index!==2){
+    line("CUMPLEAÑOS",305,gold,23);
+    line(s.party.name,351,cream,34);
+    if(s.party.carrier && s.party.index===3) line("Torta · "+s.party.carrier,396,mint,24);
+  }
+  if(s.chain){
+    if (a && !me.bag[1]) {
+      const task = me.zone === 3 ? "Sirve en la mesa" : me.zone === a.step ? "Sigue en "+me.route[0] : "Entrégalo en el pase";
+      line(task,404,mint,21);
+    }
+    line("Puesto "+(me.zone!+1)+" · "+me.station,302,gold,23,a?1150:1030,a?300:420);
+    if(!a) line(["Elige con R y recoge con E","Mantén E en preparación","Usa el horno o las hornillas","Toma la comanda y sirve"][me.zone!],357,cream,24);
+  }
   if (a) icon(a, 1053, 351);
   line(itemName(a), 361, gold, 31, a ? 1090 : 1030, a ? 355 : 414);
-  if (me.bag.length > 1) line("Q · " + me.bag.length + "/3 · " + me.bag.slice(1).map(itemName).join(" + "), 402, cream, 20);
+  if (me.bag.length > 1) line("Q · " + me.bag.length + "/" + ((s.chain ? me.zone===3 : me.role === "Sala") ? 4 : 3) + " · " + me.bag.slice(1).map(itemName).join(" + "), 402, cream, 20);
   rect(1028, 423, 422, 2, "#32615b");
   const active = s.objects.filter(
-    (o) => o.phase === "order" || o.phase === "ask",
+    (o) => o.phase === "order",
   );
   line("PEDIDOS", 469, mint, 22);
   if (
@@ -514,18 +577,52 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     if (chosen) rect(1020, top - 29, 440, 48, "#23514c");
     line(o.label, top + 3, chosen ? gold : cream, 24, 1030, 90);
     const names =
-      o.phase === "ask"
-        ? "Tomar nota"
-        : [...o.order]
+      [...o.order]
             .sort((a, b) => Number(b === me.choice) - Number(a === me.choice))
             .join(" + ");
     line(names, top + 3, chosen ? gold : cream, 26, 1130, 318);
     top += 53;
   }
+  if(s.party || s.chain || s.mode==="tips"){
+    const top = s.mode==="tips" ? 811 : 762;
+    card(1022,top,435,938-top,"#1b4845");
+    if (s.party) {
+      const b=s.party;
+      line((b.index+1)+"/6   "+b.name,top+40,gold,28,1041,390);
+      if(b.index===4){
+        line("🕯".repeat(3-b.candles),top+40,cream,23,1340,95);
+        rect(1044,top+65,386,21,ink);
+        rect(1044+386*.32,top+65,386*.36,21,"#40b280");
+        rect(1044+b.beat*381,top+59,6,33,cream);
+      } else if(b.index===3){
+        line("🥣    →    🥧    →    🎂    →    Mesa 1",top+93,mint,22,1041,397);
+      } else {
+        for(let i=0;i<b.count;i++) rect(1043+398*i/b.count,top+71,398/b.count-8,20,i<b.done?mint:"#102e30");
+      }
+      line(b.hint||"",top+141,cream,26,1041,395);
+    } else if(s.chain){
+      const seconds=Math.ceil(s.chain.rotation-s.time);
+      line("Mesas "+s.served+" / "+s.chain.goal,top+38,gold,25,1040,195);
+      line("Cambio en "+seconds+" s",top+38,seconds<=8?"#ff947d":mint,23,1240,200);
+      line("E · Entregar o recoger en el pase",top+84,cream,22,1040,398);
+      line("F · Lanzar    X · Descartar",top+127,cream,22,1040,398);
+    } else {
+      line("PROPINAS",top+29,gold,20,1041);
+      const scores=s.players.slice().sort((a,b)=>s.stats[b.id].tips!-s.stats[a.id].tips!);
+      scores.forEach((p,i)=>{
+        const x=1040+(i%2)*205,y=top+63+Math.floor(i/2)*36;
+        line(p.name,y,p===me?mint:cream,21,x,113);
+        line(s.stats[p.id].tips+" €",y,gold,21,x+120,72);
+      });
+    }
+  }
+  if(s.director && s.time<s.director.showUntil){
+    caption(500,477,"¡"+s.director.last+"!",red);
+  }
   if (
     s.objects[me.target ?? -1]?.label === "Depósito" ||
     s.stock[me.choice] === 0
   )
-    line("B   Lote · " + me.lot, 937, gold, 24);
-  else if (s.pass.length) line("Pase · " + itemName(s.pass[0]), 937, mint, 24);
+    line("B   Lote · "+me.lot, s.mode==="tips"?794:937, gold, 22);
+  else if (s.pass.length && !s.party) line("Pase · " + itemName(s.pass[0]), s.mode==="tips"?794:937, mint, 22);
 }

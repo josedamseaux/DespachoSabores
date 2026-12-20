@@ -4,6 +4,8 @@ const express = require("express"),
 const { Server } = require("socket.io"),
   { randomInt } = require("node:crypto");
 const Engine = require("./engine");
+const modes = require("./modes");
+const { menu } = require("./menu");
 const app = express(),
   server = http.createServer(app);
 const io = new Server(server, {
@@ -15,6 +17,10 @@ app.use(
     path.resolve(__dirname, "../../frontend/dist/frontend/browser"),
   ),
 );
+app.get("/api/recipes", (_req, res) => {
+  res.set("Access-Control-Allow-Origin", "*");
+  res.json(Object.entries(menu).map(([name, {path}]) => ({name, path})));
+});
 const rooms = new Map();
 function emit(code, g) {
   io.to(code).emit("state", g.s);
@@ -34,7 +40,9 @@ io.on("connection", (socket) => {
       do {
         code = randomInt(100000, 1000000).toString();
       } while (rooms.has(code));
-      rooms.set(code, new Engine());
+      const mode = data.mode ?? "survival";
+      if (!modes.has(mode)) return ack("Modo desconocido");
+      rooms.set(code, new Engine(mode));
     }
     const game = rooms.get(code);
     if (
@@ -52,9 +60,17 @@ io.on("connection", (socket) => {
     emit(code, g);
   });
   socket.on("start", () => {
-    if (!g || g.s.players[0]?.id !== socket.id || g.s.status === "play") return;
-    if (g.s.status === "over") g.restart();
-    g.s.status = "play";
+    if (g?.start(socket.id)) emit(code,g);
+  });
+  socket.on("lobby", () => {
+    if (g?.backToLobby(socket.id)) emit(code,g);
+  });
+  socket.on("configure", data => {
+    if (g?.configure(socket.id,data?.mode,data?.bossId)) emit(code,g);
+  });
+  socket.on("power", (index, ack) => {
+    const ok = g?.power(socket.id,index);
+    if (typeof ack === "function") ack(!!ok);
   });
   socket.on("keys", (k) => g?.input(socket.id, k));
   socket.on("disconnect", () => {

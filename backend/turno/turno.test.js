@@ -65,8 +65,8 @@ test("un plato pasa una sola vez de cocina a sala", () => {
   assert.equal(a.bag.length, 1);
   assert.equal(b.bag.length + s.pass.length, 0);
 });
-test("23 productos, todos se pueden completar por sus estaciones", () => {
-  assert.equal(Object.keys(menu).length, 23);
+test("25 productos, todos se pueden completar por sus estaciones", () => {
+  assert.equal(Object.keys(menu).length, 25);
   for (const [name, r] of Object.entries(menu)) {
     const s = run().s,
       p = s.players[0];
@@ -214,7 +214,7 @@ test("F entrega una sola vez y respeta capacidad y paredes",()=>{
  a.dx=1;a.dy=0;a.bag=[{dirty:"vaso"},{dirty:"taza"}];
  const toss=()=>{g.input("a",{toss:true});g.step(.05)};
  toss();g.step(.05);assert.equal(b.bag.length,1);
- b.bag.push({},{});toss();assert.equal(a.bag.length,1);
+ b.bag.push({},{},{});toss();assert.equal(a.bag.length,1);
  b.bag=[];a.x=b.x=600;b.y=370;a.dy=-1;a.dx=0;toss();
  assert.equal(b.bag.length,0);assert.equal(a.bag.length,1);
 });
@@ -244,4 +244,20 @@ test("incendio compartido, daño y extintor sin duplicar la velocidad",()=>{
  for(let i=0;i<19;i++)g.step(.05);
  assert.ok(!s.fire);assert.equal(s.oven.length,0);
  g.step(5);assert.equal(s.rep,95);
+});
+
+test('estadísticas y penalizaciones sobreviven al final del turno',()=>{
+ const g=new Engine(); g.add('a','A','Bachero'); g.s.status='play';
+ const s=g.s; s.fire=true; s.damage=3; g.step(.05);
+ assert.equal(s.penalties.Incendios,2); assert.equal(s.losses[0].amount,2);
+ s.stats.a.washed=4; s.rep=0; g.step(.05);
+ assert.ok(s.awards.some(a=>a.title==='Bacha boy confirmed'&&a.value===4));
+ g.restart(); assert.equal(g.s.stats.a.washed,0);
+});
+
+test("Sala transporta cuatro piezas, otros roles tres",()=>{
+ const s=run().s,p=s.players[0];
+ service.act(s,p,{phase:"dirty",dishes:["plato","plato","plato","plato","plato"]},{press:true},0);
+ assert.equal(p.bag.length,4);
+ for(const role of ["Cocina","Bachero","Barra"]) assert.equal(service.capacity({role}),3);
 });

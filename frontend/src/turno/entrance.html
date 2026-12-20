@@ -1,0 +1,71 @@
+@if (selected() === 'cook') {
+  <solo-cook (exit)="open('')" />
+} @else if (!selected()) {
+  <div class="menu">
+    <div class="brand">
+      <small>✦　COCINA SIN GLUTEN　✦</small>
+      <h1>Despacho de <em>Sabores</em></h1>
+    </div>
+    <div class="heading">Elige un modo</div>
+    <nav aria-label="Modos de juego">
+      @for (m of modes; track m.id) {
+        <button [attr.data-mode]="m.id" (click)="open(m.id)">
+          <mode-icon [mode]="m.id" />
+          <span
+            >{{ m.name }} <small>{{ m.count }} · {{ m.kind }}</small></span
+          >
+        </button>
+      }
+    </nav>
+    <button class="join" (click)="open('join')">Unirme con código <span>→</span></button>
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+  </div>
+} @else {
+  <article>
+    @if (selected() === 'join') {
+      <small>SALA PRIVADA</small>
+      <h2>Unirme a una sala</h2>
+      <input
+        #pin
+        [value]="code"
+        (input)="code = pin.value"
+        aria-label="Código"
+        placeholder="Código de 6 cifras"
+        inputmode="numeric"
+        maxlength="6"
+      />
+    } @else {
+      <mode-icon [mode]="selected()" />
+      <small>{{ description(selected()).count }} · {{ description(selected()).kind }}</small>
+      <h2>{{ description(selected()).name }}</h2>
+      <p>{{ description(selected()).rules }}</p>
+    }
+    <input
+      #person
+      [value]="name"
+      (input)="name = person.value"
+      (keydown.enter)="!busy() && submit()"
+      placeholder="Tu nombre"
+      aria-label="Nombre"
+      maxlength="12"
+    />
+    <div class="roles" aria-label="Tu rol">
+      @for (r of ['Cocina', 'Bachero', 'Sala', 'Barra']; track r) {
+        <button [attr.aria-pressed]="role === r" (click)="role = r">{{ r }}</button>
+      }
+    </div>
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    <button
+      class="submit"
+      [disabled]="busy() || (selected() === 'join' && code.trim().length !== 6)"
+      (click)="submit()"
+    >
+      {{ busy() ? 'Conectando…' : selected() === 'join' ? 'Unirme' : 'Crear sala privada' }}
+    </button>
+    <button class="back" [disabled]="busy()" (click)="open('')">← Volver a los modos</button>
+  </article>
+}

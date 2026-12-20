@@ -1,0 +1,58 @@
+<section>
+  @if (recipe; as r) {
+    <small>LET’S COOK　/　{{ r.name }}</small>
+    <div class="plate">{{ icon(r.name) }}</div>
+    @if (score() !== null) {
+      <h2>{{ medal(score()!) }}</h2>
+      <strong>{{ score() }} / 100</strong>
+      <p>
+        {{ record ? '¡Nuevo récord!' : 'Tu récord · ' + best()[r.name] }}
+        {{ saved ? '' : '· Solo esta sesión' }}
+      </p>
+      <button class="primary" (click)="start(r)">Otra vez</button>
+    } @else {
+      <small>PASO {{ index() + 1 }} DE {{ tasks.length }} · {{ tasks[index()] }}</small>
+      <h2 aria-live="polite">{{ task() }}</h2>
+      <div class="track">
+        <div class="target" [style.left.%]="center() - 14"></div>
+        <div class="needle" [style.left.%]="cursor()"></div>
+      </div>
+      <p aria-live="polite">
+        @if (mark() !== null) {
+          {{ mark()! >= 90 ? '¡Al punto!' : mark()! >= 70 ? '¡Bien!' : '¡Casi!' }} · {{ mark() }} / 100
+        } @else {
+          Pulsa en el centro de la zona verde
+        }
+      </p>
+      <button class="primary" (click)="hit()">Espacio · {{ tasks[index()] }}</button>
+    }
+    <button class="back" (click)="stop()">← Cambiar receta</button>
+  } @else {
+    <small>COCINA INDIVIDUAL</small>
+    <h2>Let’s Cook</h2>
+    @if (error()) {
+      <p>No se pudo cargar la carta.</p>
+      <button (click)="load()">Reintentar</button>
+    } @else if (!all().length) {
+      <p>Cargando la carta…</p>
+    } @else {
+      <nav>
+        @for (g of groups; track g) {
+          <button [attr.aria-pressed]="group === g" (click)="group = g">{{ g }}</button>
+        }
+      </nav>
+      <div class="recipes">
+        @for (r of recipes(); track r.name) {
+          <button (click)="start(r)">
+            <span>{{ icon(r.name) }}</span
+            >{{ r.name }}
+            @if (best()[r.name] !== undefined) {
+              <b>★ {{ best()[r.name] }}</b>
+            }
+          </button>
+        }
+      </div>
+    }
+    <button class="back" (click)="exit.emit()">← Volver a los modos</button>
+  }
+</section>
