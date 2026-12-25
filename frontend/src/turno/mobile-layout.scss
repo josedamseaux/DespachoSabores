@@ -1,0 +1,191 @@
+/* Mobile game shell: the small viewport is constant while browser chrome
+   moves. No document scrolling, no content-driven board resizing. */
+.mobile-info, .mobile-settings { display: none; }
+@media (pointer: coarse) {
+  :host:has(main.playing) {
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+  main.playing {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 100svh;
+    width: 100%;
+    max-width: 100%;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    box-sizing: border-box;
+    display: grid;
+    grid-template-rows: 32px minmax(0, 1fr);
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .playing header {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    height: 32px;
+    box-sizing: border-box;
+    padding: 2px 6px;
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .playing header b, .playing header span { overflow: hidden; text-overflow: ellipsis; }
+  .playing .mobile-settings {
+    display: block;
+    margin: 0;
+    padding: 0 9px;
+    width: auto;
+    min-height: 28px;
+    font-size: 19px;
+    box-shadow: none;
+    flex-shrink: 0;
+  }
+  .playing footer { display: none; }
+  .playing footer.mobile-open {
+    position: absolute;
+    z-index: 20;
+    top: 32px;
+    right: 4px;
+    padding: 10px;
+    width: min(260px, 85vw);
+    box-sizing: border-box;
+    border-radius: 10px;
+    background: #102e30f7;
+    border: 1px solid #698988;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0;
+    touch-action: manipulation;
+  }
+  .playing footer.mobile-open button { min-height: 38px; font-size: 12px; }
+  .playing footer.mobile-open input[type=range] { width: 100%; display: block; min-height: 24px; }
+  .playing:not(.mobile-director) .stage {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) clamp(104px, 18svh, 150px);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .playing:not(.mobile-director) #board {
+    width: min(100%, calc((100svh - 220px) * 1000 / 960));
+    aspect-ratio: 1000/960;
+    margin: 0 auto;
+    overflow: hidden;
+    align-self: start;
+  }
+  /* The last 480 canvas pixels are the desktop HUD. The new mobile HUD
+     replaces that sidebar, so the restaurant gets the entire board width. */
+  .playing:not(.mobile-director) #board canvas {
+    width: 148% !important;
+    height: auto !important;
+    max-width: none !important;
+  }
+  .mobile-info {
+    display: grid;
+    grid-template-rows: 22px 20px 20px 33px minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden;
+    font: 600 12px/1.1 system-ui;
+    padding: 0 4px;
+    box-sizing: border-box;
+  }
+  .mobile-score, .mobile-stock, .mobile-oven, .mobile-inventory {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .mobile-score strong { color: #84e1bc; }
+  .net-stats { color: #a9c5bd; font-size: 10px; white-space: nowrap; }
+  .mobile-oven { justify-content: flex-start; overflow-x: auto; touch-action: pan-x; font-size: 11px; }
+  .mobile-oven span { flex-shrink: 0; }
+  .mobile-oven .alert, .mobile-stock .alert { color: #ff947d; }
+  .mobile-inventory button {
+    width: auto; flex: 1 1 0; min-width: 0; margin: 0; padding: 5px;
+    border: 1px solid #46716a; box-shadow: none; font-size: 11px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mobile-orders, .mobile-orders:empty {
+    display: grid;
+    order: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    min-height: 0;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .mobile-inventory .order-toggle { flex: 0 0 auto; color: #ffd46d; }
+  .mobile-orders.expanded {
+    position: absolute;
+    inset: 4px 4px 4px;
+    z-index: 15;
+    padding: 8px;
+    border-radius: 9px;
+    border: 1px solid #698988;
+    background: #102e30f7;
+    font-size: 13px;
+  }
+  .mobile-orders .close-orders {
+    grid-column: 1/-1;
+    margin: 0 0 5px;
+    padding: 8px;
+    font-size: 13px;
+  }
+  .mobile-orders .order-summary { grid-column: 1/-1; }
+  .mobile-orders div { text-align: left; padding: 4px; background: #234b47; }
+  .mobile-orders b { color: #ffd46d; display: block; }
+  .mobile-orders span { line-height: 1.15; }
+  .no-orders { grid-column: 1/-1; color: #a9c5bd; }
+  .playing .touch-controls {
+    position: relative; inset: auto; height: 100%; width: 100%;
+    align-items: center; padding: 4px 6px; box-sizing: border-box;
+  }
+  .playing .joystick { width: 40%; height: 100%; }
+  .playing .stick-base { left: 48%; top: 50%; width: 84px; height: 84px; }
+  .playing .actions {
+    grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(42px, 1fr));
+    width: 60%; max-width: 270px; gap: 5px; padding: 0;
+  }
+  .playing .actions button { min-height: 42px; margin: 0; font-size: 12px; }
+  .playing .actions .primary { grid-row: span 2; min-height: 89px; font-size: 15px; }
+  .playing.mobile-director .stage {
+    display: block; overflow: hidden;
+    width: min(100%, calc((100svh - 32px) * 1480 / 960));
+    aspect-ratio: 1480 / 960;
+    align-self: start;
+    justify-self: center;
+  }
+  .playing.mobile-director #board { width: 100%; }
+  .playing.mobile-director director-panel { overflow: auto; touch-action: pan-y; }
+
+  @media (orientation: landscape) {
+    .playing:not(.mobile-director) .stage {
+      grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) clamp(96px, 29svh, 130px);
+    }
+    .playing:not(.mobile-director) #board {
+      grid-column: 1; grid-row: 1 / 3;
+      width: min(54vw, calc((100svh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 1000 / 960));
+      align-self: center;
+    }
+    .mobile-info { grid-column: 2; grid-row: 1; }
+    .playing .touch-controls { grid-column: 2; grid-row: 2; }
+  }
+}
+
+@media (pointer: coarse) {
+  .mobile-party-hint { color: #ffdf97; padding: 3px; overflow-y: auto; touch-action: pan-y; text-align:left; }
+  .mobile-beat { position:relative; margin:4px 6px; height:12px; background:linear-gradient(to right,#67463f 32%,#40b280 32% 68%,#67463f 68%); border-radius:4px; }
+  .mobile-beat i { position:absolute; width:3px; height:100%; background:#fff; top:0; transform:translateX(-50%); }
+}

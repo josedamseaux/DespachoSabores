@@ -1,24 +1,73 @@
-<main [class.playing]="state()?.status === 'play'">
+<main [class.playing]="state()?.status === 'play'" [class.mobile-director]="state()?.bossId === socket.id && !!socket.id">
   @if (state(); as s) {
     <header>
       <b>✦ DESPACHO DE SABORES</b><span>{{ description(s.mode).name }}　/　{{ code() }}</span>
+      @if (s.status === 'play') {
+        <button class="mobile-settings" type="button" aria-label="Ajustes de partida" [attr.aria-expanded]="settingsOpen()" (click)="toggleSettings()">⚙</button>
+      }
     </header>
   }
   <div class="stage" [hidden]="state()?.status !== 'play'">
     <div id="board"></div>
     @if (state(); as mobile) {
       @if (mobile.status === 'play' && mobile.bossId !== socket.id) {
-        <div class="mobile-orders">
-          @for (t of mobile.objects; track $index) {
-            @if (t.phase === 'order') { <div><b>{{t.label}}</b>@for (item of t.order; track $index) { <span>{{item}}</span> }</div> }
-          }
-        </div>
+          <aside class="mobile-info">
+            @if (mobile.party; as b) {
+              <div class="mobile-score"><strong>Gustavo · {{b.index + 1}}/4</strong><strong>{{clock(mobile)}}</strong><span class="net-stats">{{fps() || '–'}} FPS · {{ping() === null ? '–' : ping()}} ms</span></div>
+              <div class="mobile-stock"><b>{{b.name}}</b><span>{{b.index === 3 ? 'Velas ' + b.candles + '/3' : 'Sabor: ' + b.flavor}}</span></div>
+              @if (b.index === 3) {
+                <div class="mobile-beat"><i [style.left.%]="b.beat * 100"></i></div>
+              } @else {
+                <div class="mobile-stock"><span>Tortas {{b.done}}/{{b.goal}}</span><span>Pisos {{b.stack}}/{{b.index === 2 ? 5 : 1}}</span></div>
+              }
+            } @else {
+            <div class="mobile-score">
+              <strong>Vida {{mobile.rep}}/100</strong><strong>{{mobile.cash}} €</strong><span>{{ clock(mobile) }}</span>
+              <span class="net-stats">{{fps() || '–'}} FPS · {{ping() === null ? '–' : ping()}} ms</span>
+            </div>
+            <div class="mobile-stock">🍽 {{mobile.clean.plato}} · ☕ {{mobile.clean.taza}} · 🥤 {{mobile.clean.vaso}}
+              @if (mobile.fire) { <b class="alert">🔥 INCENDIO</b> } @else if (mobile.rush === 'punta') { <b>Hora punta</b> }
+              @else if (mobile.chain) { <b>{{ me()?.station }} · {{ceil(mobile.chain.rotation - mobile.time)}} s</b> }
+              @else if (mobile.mode === 'tips') { <b>Propina {{mobile.stats[socket.id || '']?.tips ?? 0}} €</b> }
+            </div>
+            <div class="mobile-oven">
+              @for (v of mobile.oven; track $index) { <span [class.alert]="v.burned">{{v.name}} · {{v.burned ? 'Quemado' : v.wait > 0 ? ceil(v.wait) + ' s' : 'Listo'}}</span> }
+              @if (!mobile.oven.length) { <span>Horno libre</span> }
+            </div>
+            }
+            <div class="mobile-inventory">
+              <button type="button" (click)="send('KeyQ')" [disabled]="(me()?.bag?.length ?? 0) < 2" title="Cambiar objeto activo">🎒 {{me()?.bag?.length ?? 0}} · {{ itemName(me()?.bag?.[0]) || 'Vacío' }} ↻</button>
+              @if (atStation('Telefonillo')) {
+                <button type="button" (click)="send('KeyB')">Llamar Flor · 50 €</button>
+              } @else if (atStation('Depósito')) {
+                <button type="button" (click)="send('KeyB')">Lote: {{me()?.lot}} ↻</button>
+              }
+              @if (!mobile.party?.factory) { <button type="button" class="order-toggle" (click)="toggleOrders()" [attr.aria-expanded]="ordersExpanded()">Pedidos {{orderCount()}} ↗</button> }
+            </div>
+            @if (mobile.party?.factory) {
+              <div class="mobile-party-hint">{{mobile.party?.hint}}</div>
+            } @else {
+            <div class="mobile-orders" [class.expanded]="ordersExpanded()" aria-label="Todos los pedidos">
+              @if (ordersExpanded()) {
+                <button type="button" class="close-orders" (click)="toggleOrders()">Pedidos {{orderCount()}} · Cerrar ✕</button>
+                @if (mobile.chain) { <div class="order-summary">Mesas servidas: {{mobile.served}} / {{mobile.chain.goal}} · Cambio en {{ceil(mobile.chain.rotation - mobile.time)}} s</div> }
+                @if (mobile.mode === 'tips') {
+                  <div class="order-summary">@for (p of mobile.players; track p.id) { <span>{{p.name}}: {{mobile.stats[p.id]?.tips ?? 0}} €</span> }</div>
+                }
+              }
+              @for (t of mobile.objects; track $index) {
+                @if (t.phase === 'order') { <div><b>{{t.label}}</b>@for (item of t.order; track $index) { <span>{{item}}</span> }</div> }
+              }
+              @if (!orderCount()) { <span class="no-orders">Sin pedidos pendientes</span> }
+            </div>
+            }
+          </aside>
         <div class="touch-controls">
           <div class="joystick" (pointerdown)="stick($event,'start')" (pointermove)="stick($event,'move')" (pointerup)="stick($event,'end')" (pointercancel)="stick($event,'end')" (lostpointercapture)="stick($event,'end')">
             <div class="stick-base" [style.left.px]="stickOrigin()?.x" [style.top.px]="stickOrigin()?.y"><i [style.transform]="stickTransform()"></i></div>
           </div>
           <div class="actions">
-            @for (a of [['Usar','KeyE'],['Impulso','ShiftLeft'],['Lanzar','KeyF'],['Soltar','KeyX'],['Pedido','KeyR'],['Bandeja','KeyQ'],['Lote / Flor','KeyB']]; track a[1]) {
+            @for (a of [['Usar','KeyE'],['Impulso','ShiftLeft'],['Lanzar','KeyF'],['Soltar','KeyX'],['Pedido','KeyR']]; track a[1]) {
               <button [class.primary]="a[1]==='KeyE'" (pointerdown)="touch($event,a[1],true)" (pointerup)="touch($event,a[1],false)" (pointercancel)="touch($event,a[1],false)" (lostpointercapture)="touch($event,a[1],false)">{{a[0]}}</button>
             }
           </div>
@@ -33,7 +82,7 @@
   </div>
   @if (state(); as s) {
     @if (s.status === 'play') {
-      <footer>
+      <footer [class.mobile-open]="settingsOpen()">
         @if (s.bossId === socket.id) {
           1–6 · Incidentes
         } @else {

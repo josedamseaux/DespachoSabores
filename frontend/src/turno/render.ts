@@ -24,9 +24,12 @@ export function mount(read: () => State | null, id: () => string | undefined) {
         layer = this.textures.createCanvas("room", 1480, 960)!;
         this.add.image(0, 0, "room").setOrigin(0);
       },
-      update() {
+      update(this: Phaser.Scene) {
         const s = read();
         if (!s || s === last || s.status !== "play") return;
+        // Mobile uses the full 1000px playfield and its own HTML HUD.
+        const width = matchMedia("(pointer: coarse)").matches && s.bossId !== id() ? "148%" : "100%";
+        if (this.game.canvas.style.width !== width) this.game.canvas.style.width = width;
         last = s;
         draw(layer.context, s, id());
         layer.refresh();

@@ -1,8 +1,9 @@
+import { itemName } from "./guide";
 import { Entrance } from "./entrance";
 import { DirectorPanel } from "./director";
 import { ModeIcon } from "./mode-icon";
 import { description, multiplayer, serverUrl, type Director, type Party } from "./modes";
-import { Component, signal, HostListener, OnDestroy } from "@angular/core";
+import { Component, computed, signal, HostListener, OnDestroy } from "@angular/core";
 import { io } from "socket.io-client";
 import type { Game } from "phaser";
 export interface Item {
@@ -83,7 +84,7 @@ export interface State {
   selector: "app-root",
   imports: [Entrance, DirectorPanel, ModeIcon],
   templateUrl: "./turno.html",
-  styleUrl: "./turno.scss",
+  styleUrls: ["./turno.scss", "./mobile-layout.scss"],
 })
 export class Turno implements OnDestroy {
   socket = io(
@@ -91,6 +92,42 @@ export class Turno implements OnDestroy {
     { autoConnect: false },
   );
   state = signal<State | null>(null);
+  settingsOpen = signal(false);
+  toggleSettings() { this.settingsOpen.update(v => !v); }
+  fps = signal(0);
+  ping = signal<number | null>(null);
+  me = computed(() => this.state()?.players.find(p => p.id === this.socket.id));
+  orderCount = computed(() => this.state()?.objects.filter(o => o.phase === "order").length ?? 0);
+  ordersExpanded = signal(false);
+  toggleOrders() { this.ordersExpanded.update(v => !v); }
+  itemName = itemName;
+  ceil = Math.ceil;
+  clock(s:State) {
+    const n = Math.max(0, s.endsAt == null ? Math.floor(s.time) : Math.ceil(s.endsAt-s.time));
+    return Math.floor(n/60) + ":" + String(n%60).padStart(2,"0");
+  }
+  atStation(label:string) {
+    return this.state()?.objects[this.me()?.target ?? -1]?.label === label;
+  }
+  private measurement?: ReturnType<typeof setInterval>;
+  private startDiagnostics() {
+    this.stopDiagnostics();
+    const tick = () => {
+      if (!this.socket.connected || this.state()?.status !== "play") return;
+      this.fps.set(Math.round(this.game?.loop.actualFps ?? 0));
+      const start = performance.now();
+      this.socket.timeout(2500).emit("latency", (err:unknown) => {
+        if (this.state()?.status === "play") this.ping.set(err ? null : Math.round(performance.now()-start));
+      });
+    };
+    this.measurement = setInterval(tick, 2000);
+  }
+  private stopDiagnostics() {
+    clearInterval(this.measurement);
+    this.measurement = undefined;
+    this.ping.set(null);
+    this.fps.set(0);
+  }
   error = signal("");
   busy = signal(false);
   code = signal("");
@@ -196,6 +233,13 @@ export class Turno implements OnDestroy {
   constructor() {
     this.socket.on("state", (s: State) => { if (s.status!==this.state()?.status) {
         this.keys.clear();
+        this.lastInput = "";
+        this.settingsOpen.set(false);
+        this.ordersExpanded.set(false);
+        if (s.status === "play") this.startDiagnostics(); else this.stopDiagnostics();
+        this.stickId = null;
+        this.stickOrigin.set(null);
+        this.stickTransform.set("translate(-50%, -50%)");
         document.querySelector("app-root")?.scrollTo(0,0);
       }
       this.events(s); this.state.set(s); });
@@ -208,6 +252,7 @@ export class Turno implements OnDestroy {
   }
   fail(message: string) {
     this.stopMusic();
+    this.stopDiagnostics();
     this.state.set(null);
     this.code.set("");
     this.busy.set(false);
@@ -269,12 +314,17 @@ export class Turno implements OnDestroy {
   @HostListener("window:blur")
   clear() {
     this.keys.clear();
+    this.stickId = null;
+    this.stickOrigin.set(null);
+    this.stickTransform.set("translate(-50%, -50%)");
+    this.lastInput = "";
     this.send("");
   }
+  private lastInput = "";
   send(key: string) {
     const k = (c: string) => +this.keys.has(c);
-    if (this.socket.connected)
-      this.socket.emit("keys", {
+    if (!this.socket.connected) return;
+    const input = {
         x: (k("KeyD") || k("ArrowRight")) - (k("KeyA") || k("ArrowLeft")), 
         y: (k("KeyS") || k("ArrowDown")) - (k("KeyW") || k("ArrowUp")), 
         use: k("KeyE") || k("Space"),
@@ -284,7 +334,14 @@ export class Turno implements OnDestroy {
         next: key === "KeyR",
         batch: key === "KeyB",
         discard: key === "KeyX",
-      });
+    };
+    // A joystick produces dozens of pointermove events per second; send only
+    // when the direction/use changes, while preserving every discrete action.
+    const signature = [input.x,input.y,input.use].join(",");
+    const action = input.dash || input.toss || input.swap || input.next || input.batch || input.discard;
+    if (signature === this.lastInput && !action) return;
+    this.lastInput = signature;
+    this.socket.emit("keys", input);
   }
   stickOrigin = signal<{x:number;y:number}|null>(null);
   stickTransform = signal('translate(-50%, -50%)');
@@ -295,7 +352,7 @@ export class Turno implements OnDestroy {
     if(phase==='start'){
       if(this.stickId!==null)return;
       this.stickId=e.pointerId;el.setPointerCapture(e.pointerId);
-      this.stickOrigin.set({x:e.clientX-r.left,y:e.clientY-r.top});
+      this.stickOrigin.set({x:r.width*.48,y:r.height*.5});
     }
     if(this.stickId!==e.pointerId)return;
     for(const k of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])this.keys.delete(k);
@@ -317,6 +374,7 @@ export class Turno implements OnDestroy {
     location.reload();
   }
   ngOnDestroy() {
+    this.stopDiagnostics();
     this.stopMusic();
     void this.fx?.close();
     this.socket.disconnect();
