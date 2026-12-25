@@ -83,3 +83,9 @@ npm --prefix backend start
 ```
 
 La prueba de red abre su propio servidor local temporal. Para jugar tras compilar, entra en [localhost:3000](http://localhost:3000). Si ya tenías una partida abierta en el navegador, actualiza con Ctrl+F5.
+
+## Actualización Gustavo y controles táctiles
+
+- WASD o flechas para caminar. En pantallas táctiles aparecen botones de dirección y acción y una lista de todas las comandas tomadas.
+- Junto al telefonillo: E llama a Alejo, B llama a Flor. Cada uno cuesta 50 € y trabaja 60 segundos. Flor toma comandas, sirve desde el pase y devuelve vajilla sucia al pase. No está disponible en cadena humana.
+- Cumpleaños: terraza con distribución diferente, Gustavo en la mesa de honor y reto de ritmo. Let's Cook no cambia.

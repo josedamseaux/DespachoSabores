@@ -1,7 +1,7 @@
 const {distance,move}=require('./map');
 const {act}=require('./service');
-const COST=100;
-function reason(s){if(s.alejoNext>s.time)return 'Telefonillo bloqueado';if(s.alejo)return 'Alejo ya está trabajando';if(s.cash<COST)return 'Necesitas 100 €';return '';}
+const COST=50;
+function reason(s){if(s.alejoNext>s.time)return 'Telefonillo bloqueado';if(s.alejo)return 'Alejo ya está trabajando';if(s.cash<COST)return 'Necesitas 50 €';return '';}
 function available(s){return !reason(s);}
 function call(s,p,random=Math.random){const why=reason(s)||(random()<0.2?'Alejo ya está trabajando':'');if(why){if(p){p.notice=why;p.noticeUntil=s.time+3;}return;} s.cash-=COST; s.alejoSpent+=COST; s.alejoCalls++; s.alejoNext=0; s.alejo={id:'alejo',name:'Alejo',role:'Bachero',slot:4,x:60,y:390,bag:[],cool:0,progress:0,until:s.time+60}; s.stats.alejo ||= {id:'alejo',name:'Alejo',role:'Ayudante',cooked:0,drinks:0,delivered:0,washed:0,tables:0,spills:0,fires:0,burned:0,earned:0,orders:0,throws:0,pushes:0};}
 // Grid search around solid stations, dropped items and human players.
@@ -9,4 +9,4 @@ function navigate(s,p,goal,range,dt){if(goal(p)<=range)return true; const step=2
  const free=(x,y)=>x>=17&&x<=983&&y>=17&&y<=943&&!s.objects.some(o=>distance({x,y},o)<17)&&!s.players.some(q=>Math.hypot(q.x-x,q.y-y)<34)&&!s.floor.some(q=>Math.hypot(q.x-x,q.y-y)<28);
  for(let i=0;i<queue.length;i++){const [x,y]=queue[i];if(goal({x:x*step,y:y*step})<=range){end=[x,y];break;}for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=x+dx,b=y+dy,k=key(a,b);if(!prev.has(k)&&free(a*step,b*step)){prev.set(k,[x,y]);queue.push([a,b]);}}} if(!end)return false; let next=end;while(prev.get(key(...next))&&key(...prev.get(key(...next)))!==key(...start))next=prev.get(key(...next));const dx=next[0]*step-p.x,dy=next[1]*step-p.y; const d=Math.hypot(dx,dy);if(d)move(s,p,{x:dx/d,y:dy/d},Math.min(dt,d/220));return false;}
 function tick(s,dt){const p=s.alejo;if(!p)return;if(s.time>=p.until){for(const a of p.bag)if(a.dirty)s.sink.push(a.dirty);s.alejo=null;return;}const sink=s.objects.find(o=>o.label==='Bacha'),pass=s.objects.find(o=>o.label==='Pase');const go=o=>navigate(s,p,q=>q.y<423?distance(q,o):Infinity,40,dt);if(p.bag.length||s.sink.length||s.broken){if(go(sink))act(s,p,sink,{use:true,press:true},dt);return;}if(s.pass.some(a=>a.dirty)){if(go(pass))act(s,p,pass,{press:true},dt);return;}const ground=s.floor.find(a=>a.item.dirty);if(ground){if(navigate(s,p,q=>Math.hypot(q.x-ground.x,q.y-ground.y),45,dt))p.bag.push(s.floor.splice(s.floor.indexOf(ground),1)[0].item);return;}const spill=s.spills[0];if(spill){if(navigate(s,p,q=>Math.hypot(q.x-spill.x,q.y-spill.y),40,dt)){spill.work=(spill.work||0)+dt*1.5;if(spill.work>=1.5){s.spills.splice(s.spills.indexOf(spill),1);s.stats.alejo.spills++;}}return;}go(sink);}
-module.exports={available,call,tick};
+module.exports={available,call,tick,navigate};

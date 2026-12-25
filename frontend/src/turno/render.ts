@@ -77,6 +77,24 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     rect(x, y, w, 4, "#ffffff65");
     rect(x, y + h - 6, w, 6, "#442d2244");
   }
+  if(s.party?.factory){
+    const b=s.party;
+    rect(0,0,1480,960,"#35263f");
+    for(let y=0;y<960;y+=48)for(let x=0;x<1000;x+=48)rect(x,y,47,47,(x+y)%96?"#f0c8d9":"#f8e0e6");
+    rect(20,65,960,220,"#826d91");
+    for(let x=40;x<970;x+=60)text("▼",x,260,"#e9d8f0",28);
+    text("LLUVIA DE BIZCOCHOS",500,35,ink,28);
+    for(const d of b.drops||[]){dot(d.x,d.y,24,"#fff4d6");text("🧁",d.x,d.y,ink,32);text(d.flavor,d.x,d.y+32,ink,16);}
+    for(const o of s.objects){card(o.x-o.w/2,o.y-o.h/2,o.w,o.h,"#9d5d83");text(({"Horno pastelero":"🔥","Montaje":"🎂","Decoración":"🍓","Gustavo":"🥳"} as Record<string,string>)[o.label]||"",o.x,o.y-12,cream,40);text(o.label,o.x,o.y+30,cream,21);}
+    for(const p of s.players){person(p.x,p.y,colors[p.slot],true);text(p.name,p.x,p.y+32,ink,20);if(p.bag.length)text(p.bag[0].name+" · "+({raw:"Crudo",baked:"Horneado",decorated:"Decorado"} as Record<string,string>)[p.bag[0].cake||""],p.x,p.y-52,ink,18);if(p.progress>0)rect(p.x-25,p.y+43,50*p.progress,6,"#378957");}
+    for(const f of s.floor)text("🧁",f.x,f.y,ink,25);
+    text("GUSTAVO",1240,55,gold,42);text(b.name,1240,120,cream,32);text("Fase "+(b.index+1)+" / 4",1240,175,mint,26);
+    text("Tiempo: "+Math.ceil((s.endsAt||0)-s.time)+" s",1240,235,cream,30);
+    text("Sabor: "+b.flavor,1240,310,gold,32);text("Tortas: "+b.done+" / "+b.goal,1240,375,cream,30);text("Pisos: "+b.stack+" / "+(b.index===2?5:1),1240,430,cream,30);
+    if(b.index===3){rect(1050,510,380,24,ink);rect(1172,510,137,24,mint);rect(1050+b.beat*375,504,6,36,cream);text("Velas: "+b.candles+" / 3",1240,580,gold,30);}
+    else ["Atrapa en la cinta","E · Hornear","E · Decorar","E · Montar"].forEach((v,i)=>text(v,1240,520+i*55,cream,27));
+    return;
+  }
   const wood = "#a65c35",
     teal = "#155950",
     red = "#b4442b";
@@ -94,6 +112,12 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       rect(x + 15, y + 9, 86, 2, "#bd79443b");
       rect(x + 62, y + 16, 72, 2, "#ab623129");
     }
+  if(s.party){
+    rect(0,440,1000,520,"#648b69");
+    for(let y=440;y<960;y+=40)for(let x=0;x<1000;x+=40)rect(x,y,38,38,(x+y)%80?"#a6bd92":"#91ad83");
+    for(let y=650;y<720;y+=20)for(let x=320;x<680;x+=20)rect(x,y,19,19,[gold,mint,"#e58bb5","#8ba6e3"][(x/20+y/20+Math.floor(s.time*2))%4]);
+    text("★ FIESTA DE GUSTAVO ★",500,475,ink,26);
+  }
   rect(0, 0, 1000, 960, "#ffffff04");
   for (const [x, y, w, h] of [
     [0, 0, 7, 960],
@@ -196,7 +220,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
           ? "#bd7950"
           : "#b2c4bf",
       );
-      if(l === "Telefonillo"){rect(x-12,y-17,24,34,cream);rect(x-10,y-12,7,24,ink);dot(x+6,y+9,5,s.alejo?gold:s.alejoAvailable?mint:red);text(s.alejo?Math.ceil(s.alejo.until-s.time)+"s":s.alejoNext>s.time?Math.ceil(s.alejoNext-s.time)+"s":"100 €",x-25,y+40,ink,17);}
+      if(l === "Telefonillo"){rect(x-12,y-17,24,34,cream);rect(x-10,y-12,7,24,ink);dot(x+6,y+9,5,s.alejo?gold:s.alejoAvailable?mint:red);text(s.alejo?Math.ceil(s.alejo.until-s.time)+"s":s.alejoNext>s.time?Math.ceil(s.alejoNext-s.time)+"s":"50 €",x-25,y+40,ink,17);}
       if (l === "Depósito") {
         for (let j = 0; j < 3; j++) {
           rect(a + 4, b + j * 51 + 4, w - 8, 43, "#663c29");
@@ -431,7 +455,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     });
   }
   for (const v of s.floor) icon(v.item,v.x,v.y);
-  for (const p of [...s.players,...(s.alejo?[s.alejo]:[])].sort(
+  for (const p of [...s.players,...(s.alejo?[s.alejo]:[]),...(s.flor?[s.flor]:[])].sort(
     (a, b) => Number(a === me) - Number(b === me),
   )) {
     if(p.manager) continue;
@@ -441,8 +465,9 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       dot(x, y + 5, 20, gold);
     }
     person(x, y, colors[p.slot] || "#42936f", p.role === "Cocina" || p.role === "Bachero");
+    if(p.id==="flor") text("Flor · "+Math.ceil((s.flor?.until??s.time)-s.time)+"s",x,Math.max(20,y-52),ink,18);
     if(p.id==="alejo") text("Alejo · "+Math.ceil((s.alejo?.until??s.time)-s.time)+"s",x,Math.max(20,y-52),ink,18);
-    if (p !== me && p.id!=="alejo" && !p.bag.length)
+    if (p !== me && p.id!=="alejo" && p.id!=="flor" && !p.bag.length)
       caption(
         Math.min(922, Math.max(78, x)),
         Math.max(14, y - 50),

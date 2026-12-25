@@ -6,6 +6,25 @@
   }
   <div class="stage" [hidden]="state()?.status !== 'play'">
     <div id="board"></div>
+    @if (state(); as mobile) {
+      @if (mobile.status === 'play' && mobile.bossId !== socket.id) {
+        <div class="mobile-orders">
+          @for (t of mobile.objects; track $index) {
+            @if (t.phase === 'order') { <div><b>{{t.label}}</b>@for (item of t.order; track $index) { <span>{{item}}</span> }</div> }
+          }
+        </div>
+        <div class="touch-controls">
+          <div class="joystick" (pointerdown)="stick($event,'start')" (pointermove)="stick($event,'move')" (pointerup)="stick($event,'end')" (pointercancel)="stick($event,'end')" (lostpointercapture)="stick($event,'end')">
+            <div class="stick-base" [style.left.px]="stickOrigin()?.x" [style.top.px]="stickOrigin()?.y"><i [style.transform]="stickTransform()"></i></div>
+          </div>
+          <div class="actions">
+            @for (a of [['Usar','KeyE'],['Impulso','ShiftLeft'],['Lanzar','KeyF'],['Soltar','KeyX'],['Pedido','KeyR'],['Bandeja','KeyQ'],['Lote / Flor','KeyB']]; track a[1]) {
+              <button [class.primary]="a[1]==='KeyE'" (pointerdown)="touch($event,a[1],true)" (pointerup)="touch($event,a[1],false)" (pointercancel)="touch($event,a[1],false)" (lostpointercapture)="touch($event,a[1],false)">{{a[0]}}</button>
+            }
+          </div>
+        </div>
+      }
+    }
     @if (state(); as s) {
       @if (s.status === 'play' && s.bossId === socket.id) {
         <director-panel [state]="s" (use)="power($event)" />
@@ -18,8 +37,8 @@
         @if (s.bossId === socket.id) {
           1–6 · Incidentes
         } @else {
-          WASD · Mover　 E · Usar　 R · Pedido　 Q · Bandeja　 Shift · Impulso　 X ·
-          {{ s.chain ? 'Descartar' : 'Soltar' }}　 F · Lanzar
+          WASD / Flechas · Mover　 E · Usar　 R · Pedido　 Q · Bandeja　 Shift · Impulso　 X ·
+          {{ s.chain ? 'Descartar' : 'Soltar' }}　 F · Lanzar | Telefonillo: E Alejo / B Flor (50 €)
         }
         <button (click)="toggleMusic()">{{ music() ? 'Silenciar música' : 'Activar música' }}</button>
         <input
@@ -126,9 +145,9 @@
           @for (p of rows(s); track p.id) {
             <p>
               {{ p.name }} · {{ (p.earned / 100).toFixed(2) }} € ·
-              {{ s.cash + s.alejoSpent ? (p.earned / (s.cash + s.alejoSpent)).toFixed(1) : 0 }}%
+              {{ s.cash + s.alejoSpent + s.florSpent ? (p.earned / (s.cash + s.alejoSpent + s.florSpent)).toFixed(1) : 0 }}%
             </p>
-            <progress [value]="p.earned" [max]="(s.cash + s.alejoSpent) * 100 || 1"></progress>
+            <progress [value]="p.earned" [max]="(s.cash + s.alejoSpent + s.florSpent) * 100 || 1"></progress>
           }
           <h2>Estadísticas individuales</h2>
           <div class="stats-scroll">

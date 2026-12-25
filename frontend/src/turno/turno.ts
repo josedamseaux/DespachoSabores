@@ -56,6 +56,7 @@ export interface State {
   endsAt?:number; director?:Director; chain?:{rotation:number;goal:number}; party?:Party;
   stats:Record<string,Stats>; awards:{title:string;key:string;name:string;value:number;id:string}[]; lost:number; penalties:Record<string,number>; losses:{time:number;amount:number;x:number;y:number;reason:string}[];
   players: Player[];
+  flor: (Player & {until:number}) | null; florCalls:number; florSpent:number;
   alejo: (Player & {until:number}) | null; alejoNext:number; alejoAvailable:boolean; alejoSpent:number; alejoCalls:number;
   objects: Station[];
   cash: number;
@@ -260,7 +261,7 @@ export class Turno implements OnDestroy {
       if (down && /^(Digit|Numpad)[1-6]$/.test(e.code)) this.power(Number(e.code.slice(-1))-1);
       return;
     }
-    if (e.code === "Space") e.preventDefault();
+    if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
     if (down) this.keys.add(e.code);
     else this.keys.delete(e.code);
     this.send(down ? e.code : "");
@@ -274,8 +275,8 @@ export class Turno implements OnDestroy {
     const k = (c: string) => +this.keys.has(c);
     if (this.socket.connected)
       this.socket.emit("keys", {
-        x: k("KeyD") - k("KeyA"),
-        y: k("KeyS") - k("KeyW"),
+        x: (k("KeyD") || k("ArrowRight")) - (k("KeyA") || k("ArrowLeft")), 
+        y: (k("KeyS") || k("ArrowDown")) - (k("KeyW") || k("ArrowUp")), 
         use: k("KeyE") || k("Space"),
         dash: key.startsWith("Shift"),
         toss: key === "KeyF",
@@ -284,6 +285,33 @@ export class Turno implements OnDestroy {
         batch: key === "KeyB",
         discard: key === "KeyX",
       });
+  }
+  stickOrigin = signal<{x:number;y:number}|null>(null);
+  stickTransform = signal('translate(-50%, -50%)');
+  private stickId: number|null = null;
+  stick(e:PointerEvent, phase:string) {
+    e.preventDefault();
+    const el=e.currentTarget as HTMLElement, r=el.getBoundingClientRect();
+    if(phase==='start'){
+      if(this.stickId!==null)return;
+      this.stickId=e.pointerId;el.setPointerCapture(e.pointerId);
+      this.stickOrigin.set({x:e.clientX-r.left,y:e.clientY-r.top});
+    }
+    if(this.stickId!==e.pointerId)return;
+    for(const k of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])this.keys.delete(k);
+    if(phase==='end'){this.stickId=null;this.stickOrigin.set(null);this.stickTransform.set('translate(-50%, -50%)');}
+    else {
+      const o=this.stickOrigin()!;const x=e.clientX-r.left-o.x,y=e.clientY-r.top-o.y;
+      const d=Math.hypot(x,y), scale=Math.min(1,30/Math.max(1,d));
+      this.stickTransform.set(`translate(calc(-50% + ${x*scale}px), calc(-50% + ${y*scale}px))`);
+      if(d>9){if(Math.abs(x)>d*.38)this.keys.add(x>0?'ArrowRight':'ArrowLeft');if(Math.abs(y)>d*.38)this.keys.add(y>0?'ArrowDown':'ArrowUp');}
+    }
+    this.send('');
+  }
+  touch(e:PointerEvent, key:string, down:boolean) {
+    e.preventDefault();
+    if(down){ (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); this.keys.add(key); } else this.keys.delete(key);
+    this.send(down ? key : "");
   }
   leave() {
     location.reload();

@@ -302,80 +302,20 @@ test("cadena completa, dos tipos de cocción y ocho mesas con las cuatro zonas",
   assert.ok(Object.values(s.stats).every((row) => row.earned > 0));
 });
 
-function banquet(g) {
-  const s = g.s,
-    p = s.players[0];
-  visit(g, p, "Mesa 1", 1.5);
-  visit(g, p, "Mesa 2", 1.5);
-  assert.equal(s.party.index, 1);
-  advance(g, 6);
-  visit(g, p, "Mesa 2");
-  visit(g, p, "Mesa 1");
-  assert.equal(s.party.index, 2);
-  visit(g, p, "Heladera");
-  visit(g, p, "Horno");
-  advance(g, 6);
-  press(g, p);
-  visit(g, p, "Mesa 1");
-  visit(g, p, "Cafetera", 1.85);
-  visit(g, p, "Mesa 2");
-  assert.equal(s.party.index, 3);
-}
-
-test("cumpleaños de principio a fin caminando, velas al ritmo y lavado real", () => {
-  const g = play("birthday", 1);
-  const s = g.s,
-    p = s.players[0];
-  banquet(g);
-  visit(g, p, "Preparación", 2.5);
-  visit(g, p, "Horno");
-  assert.equal(s.oven[0].wait < 8, true);
-  advance(g, 8);
-  press(g, p);
-  visit(g, p, "Tortas", 2.6);
-  visit(g, p, "Mesa 1");
-  assert.equal(s.party.index, 4);
-  press(g, p);
-  assert.equal(s.party.candles, 0);
-  for (let i = 0; i < 3; i++) {
-    advance(g, 0.9);
-    press(g, p);
-  }
-  assert.equal(s.party.index, 5);
-  visit(g, p, "Mesa 1");
-  visit(g, p, "Mesa 2");
-  assert.equal(p.bag.length, 2);
-  assert.equal(s.status, "play");
-  visit(g, p, "Bacha", 4);
-  assert.deepEqual(s.clean, { plato: 12, taza: 6, vaso: 8 });
-  assert.equal(s.status, "over");
-  assert.match(s.result, /Feliz/);
-  assert.equal(s.stats[p.id].washed, 2);
-  assert.ok(g.start("p0"));
-  assert.equal(g.s.party.index, 0);
-  assert.equal(g.s.cash, 0);
-  advance(g, 46);
-  assert.match(g.s.result, /incompleta/);
-});
-
-test("torta recuperable al quemarse y al soltarla en el suelo", () => {
-  const g = play("birthday", 1);
-  const s = g.s,
-    p = s.players[0];
-  banquet(g);
-  visit(g, p, "Preparación", 2.5);
-  visit(g, p, "Horno");
-  advance(g, 29);
-  assert.ok(s.fire);
-  press(g, p, 4.1);
-  assert.equal(s.fire, false);
-  assert.equal(s.party.cake, "mix");
-  visit(g, p, "Preparación", 2.5);
-  press(g, p, 0.05, "discard");
-  assert.equal(s.floor[0].item.cake, "dough");
-  press(g, p);
-  assert.equal(p.bag[0].cake, "dough");
-  assert.equal(s.floor.length, 0);
+test("fábrica de Gustavo: atrapar, hornear, decorar, montar y velas",()=>{
+ const g=play("birthday",1),s=g.s,p=s.players[0];
+ assert.equal(s.objects.length,4);
+ for(let i=0;i<10;i++){
+   s.party.drops=[{x:100,y:90,born:s.time,flavor:s.party.flavor}];s.party.next=Infinity;p.x=100;p.y=90;
+   g.step(.05);assert.equal(p.bag[0].cake,'raw');
+   visit(g,p,'Horno pastelero',2.1);assert.equal(p.bag[0].cake,'baked');
+   visit(g,p,'Decoración',1.6);assert.equal(p.bag[0].cake,'decorated');
+   visit(g,p,'Montaje');assert.equal(p.bag.length,0);
+ }
+ assert.equal(s.party.index,3);
+ walk(g,p,'Gustavo');
+ for(let i=0;i<3;i++){s.party.beatAt=s.time-1;s.party.beat=.5;press(g,p);}
+ assert.equal(s.status,'over');assert.match(s.result,/Feliz/);
 });
 
 test("cada modo mantiene su sala independiente, sin arrastrar reglas al cambiar", () => {

@@ -3,7 +3,7 @@ const survival = require("../survival");
 // La propina se liquida al cobrar la mesa. No se descuenta de la caja común.
 function settle(s, table, fast) {
   function tip(id, amount) {
-    if (s.stats[id] && id !== "alejo") s.stats[id].tips += amount;
+    if (s.stats[id] && id !== "alejo" && id !== "flor") s.stats[id].tips += amount;
   }
   tip(table.takenBy, 1);
   for (const item of table.credits) {

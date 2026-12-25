@@ -15,7 +15,7 @@ export const modes = [
     count: '1–4',
     kind: 'Por fases',
     rules:
-      'Decora, recibe a los invitados y sirve el banquete. Prepara la torta, sopla las velas y deja todo limpio. Cada fase tiene su propio reloj.',
+      'Atrapa bizcochos, hornéalos, decóralos y monta las tortas favoritas de Gustavo antes de soplar las velas.',
   },
   {
     id: 'manager',
@@ -61,6 +61,7 @@ export interface Director {
   powers: { label: string; cost: number; readyAt: number }[];
 }
 export interface Party {
+  factory?:boolean; flavor?:string; stack?:number; goal?:number; drops?:{x:number;y:number;flavor:string}[];
   name: string;
   index: number;
   hint: string;

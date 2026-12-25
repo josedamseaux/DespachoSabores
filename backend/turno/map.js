@@ -57,7 +57,7 @@ function target(p, objects) {
       o.label === "Pared" ||
       (o.label === "Relevo" && p.zone !== o.zone && p.zone !== o.zone + 1) ||
       o.phase === "closed" ||
-      (o.label !== "Pase" && o.label !== "Relevo" && o.y < wall !== p.y < wall)
+      (!o.factory && o.label !== "Pase" && o.label !== "Relevo" && o.y < wall !== p.y < wall)
     )
       return;
     const d = distance(p, o);

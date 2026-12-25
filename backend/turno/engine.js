@@ -1,3 +1,4 @@
+const flor = require("./flor");
 const alejo = require("./alejo");
 const { layout, move, target } = require("./map");
 const { menu, inventory, batches } = require("./menu");
@@ -33,7 +34,7 @@ class Engine {
       floor: [],
       broken:false, repair:0, breakAt:90+Math.random()*90, flights:[],
       spills: [], penalties: {}, losses: [], lost: 0, stats: {}, awards: [],
-      rush: "normal", alejo:null, alejoNext:0, alejoCalls:0, alejoSpent:0, alejoAvailable:false,
+      rush: "normal", flor:null, florCalls:0, florSpent:0, alejo:null, alejoNext:0, alejoCalls:0, alejoSpent:0, alejoAvailable:false,
     };
     this.inputs = new Map();
   }
@@ -177,7 +178,7 @@ class Engine {
         spill.work = (spill.work || 0) + dt * (p.role === "Bachero" ? 1.5 : 1);
         if (spill.work >= 1.5) { s.spills.splice(s.spills.indexOf(spill),1); s.stats[p.id].spills++; }
       } else if (k.press && ground && p.bag.length < capacity(p)) p.bag.push(s.floor.splice(ground.j,1)[0].item);
-      else if (s.objects[i]?.label === "Telefonillo") { if(k.press) alejo.call(s,p); }
+      else if (s.objects[i]?.label === "Telefonillo") { if(k.press) alejo.call(s,p); if(k.batch) flor.call(s,p); }
       else if (i != null && (k.use || k.press)) {
         const station = s.objects[i];
         if (!this.mode.interact?.(s,p,station,k,dt)) act(s,p,station,k,dt);
@@ -196,13 +197,13 @@ class Engine {
         k[key] = false;
     }
     if (!this.mode.finished(s)) this.mode.update?.(s);
-    if (!this.mode.finished(s)) alejo.tick(s,dt);
+    if (!this.mode.finished(s)) { alejo.tick(s,dt); flor.tick(s,dt); }
     s.alejoAvailable=alejo.available(s);
     if (this.mode.finished(s)) {
       s.status="over";
       s.result = this.mode.result?.(s);
       for(const p of s.players) s.stats[p.id].pushes=p.pushes;
-      s.awards=[["Modo Eber","cooked"],["El camarero menos trancado","delivered"],["La máquina de café humana","drinks"],["Bacha boy confirmed","washed"]].flatMap(([title,key])=>{const rows=Object.values(s.stats).filter(p=>p.id!=="alejo" && p[key]>0); const max=Math.max(0,...rows.map(p=>p[key])); return rows.filter(p=>p[key]===max).map(p=>({title,key,name:p.name,value:max,id:p.id}));});
+      s.awards=[["Modo Eber","cooked"],["El camarero menos trancado","delivered"],["La máquina de café humana","drinks"],["Bacha boy confirmed","washed"]].flatMap(([title,key])=>{const rows=Object.values(s.stats).filter(p=>p.id!=="alejo" && p.id!=="flor" && p[key]>0); const max=Math.max(0,...rows.map(p=>p[key])); return rows.filter(p=>p[key]===max).map(p=>({title,key,name:p.name,value:max,id:p.id}));});
       const ranked=s.players.filter(p => !p.manager).sort((a,b)=>a.served-b.served||a.throws-b.throws);
       const awards=["El manguangua","El lanzaplatos","El parachoques","El terror de las comandas"];
       for(const player of ranked){
