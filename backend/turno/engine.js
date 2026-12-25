@@ -56,6 +56,7 @@ class Engine {
       y: kitchen ? 362 : 507,
       bag: [],
       cool: 0,
+      inputSeq: 0, inputX: 0, inputY: 0,
       progress: 0,
       choice: "", route: [],
       lot: Object.keys(batches)[0],
@@ -117,6 +118,7 @@ class Engine {
       x: axis(k.x),
       y: axis(k.y),
       use: !!k.use,
+      seq: Number.isSafeInteger(k.seq) && k.seq >= 0 ? k.seq : (old.seq ?? 0),
       press: old.press || (!old.use && !!k.use),
     };
     for (const key of ["toss", "dash", "swap", "next", "batch", "discard"])
@@ -142,6 +144,10 @@ class Engine {
       const k = this.inputs.get(p.id) || { x: 0, y: 0 };
       if(k.x||k.y){p.dx=k.x;p.dy=k.y;}
       move(s, p, k, dt);
+      // Acknowledge the input actually simulated, never client positions.
+      p.inputSeq = k.seq ?? 0;
+      p.inputX = k.x;
+      p.inputY = k.y;
       if(k.toss && p.bag.length){
         const d=Math.hypot(p.dx,p.dy);
         const candidates=s.players.filter(q=>{

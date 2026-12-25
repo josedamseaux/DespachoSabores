@@ -1,3 +1,4 @@
+import { Motion } from "./motion";
 import { itemName } from "./guide";
 import { Entrance } from "./entrance";
 import { DirectorPanel } from "./director";
@@ -30,6 +31,7 @@ export interface Player {
   lot: string;
   route: string[];
   cool: number;
+  inputSeq?: number; inputX?: number; inputY?: number;
   target?: number;
   title?: string;
   notice?: string;
@@ -146,6 +148,7 @@ export class Turno implements OnDestroy {
   }
   keys = new Set<string>();
   game?: Game;
+  private motion = new Motion();
   music = signal(false);
   effects = signal(false);
   effectsVolume=signal(60);
@@ -233,6 +236,7 @@ export class Turno implements OnDestroy {
   constructor() {
     this.socket.on("state", (s: State) => { if (s.status!==this.state()?.status) {
         this.keys.clear();
+        this.motion.reset();
         this.lastInput = "";
         this.settingsOpen.set(false);
         this.ordersExpanded.set(false);
@@ -242,7 +246,9 @@ export class Turno implements OnDestroy {
         this.stickTransform.set("translate(-50%, -50%)");
         document.querySelector("app-root")?.scrollTo(0,0);
       }
-      this.events(s); this.state.set(s); });
+      this.events(s);
+      this.motion.receive(s,this.socket.id,performance.now(),this.ping());
+      this.state.set(s); });
     this.socket.on("connect_error", () =>
       this.fail("No hay conexión con el servidor"),
     );
@@ -253,6 +259,7 @@ export class Turno implements OnDestroy {
   fail(message: string) {
     this.stopMusic();
     this.stopDiagnostics();
+    this.motion.reset();
     this.state.set(null);
     this.code.set("");
     this.busy.set(false);
@@ -277,6 +284,7 @@ export class Turno implements OnDestroy {
         this.game = (await import("./render")).mount(
           () => this.state(),
           () => this.socket.id,
+          this.motion,
         );
       this.socket.connect();
       this.socket
@@ -341,7 +349,8 @@ export class Turno implements OnDestroy {
     const action = input.dash || input.toss || input.swap || input.next || input.batch || input.discard;
     if (signature === this.lastInput && !action) return;
     this.lastInput = signature;
-    this.socket.emit("keys", input);
+    const seq = this.motion.input(input, performance.now());
+    this.socket.emit("keys", {...input,seq});
   }
   stickOrigin = signal<{x:number;y:number}|null>(null);
   stickTransform = signal('translate(-50%, -50%)');

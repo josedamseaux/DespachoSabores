@@ -1,14 +1,19 @@
 import { guide, itemName } from "./guide";
 import Phaser from "phaser";
 import type { State, Item } from "./turno";
+import type { Motion, Point } from "./motion";
+type Painter = (target: CanvasRenderingContext2D, positions: Map<string,Point>) => void;
 const ink = "#263337",
   cream = "#fff0cc",
   gold = "#ffd46d",
   mint = "#84e1bc";
 const colors = ["#ec6642", "#32aeb4", "#9471c9", "#fac653"];
-export function mount(read: () => State | null, id: () => string | undefined) {
+export function mount(read: () => State | null, id: () => string | undefined, motion: Motion) {
   let layer: Phaser.Textures.CanvasTexture;
+  let people: Phaser.Textures.CanvasTexture;
+  let paint: Painter | undefined;
   let last: State | null = null;
+  let lastPositions = "";
   return new Phaser.Game({
     type: Phaser.CANVAS,
     width: 1480,
@@ -23,21 +28,43 @@ export function mount(read: () => State | null, id: () => string | undefined) {
         this.game.canvas.style.display = "block";
         layer = this.textures.createCanvas("room", 1480, 960)!;
         this.add.image(0, 0, "room").setOrigin(0);
+        people = this.textures.createCanvas("people", 1000, 960)!;
+        this.add.image(0, 0, "people").setOrigin(0);
       },
       update(this: Phaser.Scene) {
         const s = read();
-        if (!s || s === last || s.status !== "play") return;
-        // Mobile uses the full 1000px playfield and its own HTML HUD.
-        const width = matchMedia("(pointer: coarse)").matches && s.bossId !== id() ? "148%" : "100%";
-        if (this.game.canvas.style.width !== width) this.game.canvas.style.width = width;
-        last = s;
-        draw(layer.context, s, id());
-        layer.refresh();
+        if (!s || s.status !== "play") {
+          if (last) {
+            last = null;
+            paint = undefined;
+            people.context.clearRect(0,0,1000,960);
+            people.refresh();
+          }
+          return;
+        }
+        // Render the room only when the server sends new data (20 Hz).
+        // Draw the lightweight player layer at display refresh rate.
+        const changed=s!==last;
+        if (changed) {
+          const width = matchMedia("(pointer: coarse)").matches && s.bossId !== id() ? "148%" : "100%";
+          if(this.game.canvas.style.width!==width) this.game.canvas.style.width=width;
+          last=s;
+          paint=draw(layer.context,s,id());
+          layer.refresh();
+        }
+        const positions=motion.frame(performance.now());
+        const signature=[...positions.entries()].map(([key,p])=>key+":"+Math.round(p.x)+","+Math.round(p.y)).join(";");
+        if (changed || signature!==lastPositions) {
+          lastPositions=signature;
+          people.context.clearRect(0,0,1000,960);
+          paint?.(people.context,positions);
+          people.refresh();
+        }
       },
     },
   });
 }
-function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
+function draw(c: CanvasRenderingContext2D, s: State, id?: string): Painter | undefined {
   const rect = (x: number, y: number, w: number, h: number, color: string) => {
     c.fillStyle = color;
     c.fillRect(Math.round(x), Math.round(y), w, h);
@@ -89,14 +116,17 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     text("LLUVIA DE BIZCOCHOS",500,35,ink,28);
     for(const d of b.drops||[]){dot(d.x,d.y,24,"#fff4d6");text("🧁",d.x,d.y,ink,32);text(d.flavor,d.x,d.y+32,ink,16);}
     for(const o of s.objects){card(o.x-o.w/2,o.y-o.h/2,o.w,o.h,"#9d5d83");text(({"Horno pastelero":"🔥","Montaje":"🎂","Decoración":"🍓","Gustavo":"🥳"} as Record<string,string>)[o.label]||"",o.x,o.y-12,cream,40);text(o.label,o.x,o.y+30,cream,21);}
-    for(const p of s.players){person(p.x,p.y,colors[p.slot],true);text(p.name,p.x,p.y+32,ink,20);if(p.bag.length)text(p.bag[0].name+" · "+({raw:"Crudo",baked:"Horneado",decorated:"Decorado"} as Record<string,string>)[p.bag[0].cake||""],p.x,p.y-52,ink,18);if(p.progress>0)rect(p.x-25,p.y+43,50*p.progress,6,"#378957");}
+
     for(const f of s.floor)text("🧁",f.x,f.y,ink,25);
     text("GUSTAVO",1240,55,gold,42);text(b.name,1240,120,cream,32);text("Fase "+(b.index+1)+" / 4",1240,175,mint,26);
     text("Tiempo: "+Math.ceil((s.endsAt||0)-s.time)+" s",1240,235,cream,30);
     text("Sabor: "+b.flavor,1240,310,gold,32);text("Tortas: "+b.done+" / "+b.goal,1240,375,cream,30);text("Pisos: "+b.stack+" / "+(b.index===2?5:1),1240,430,cream,30);
     if(b.index===3){rect(1050,510,380,24,ink);rect(1172,510,137,24,mint);rect(1050+b.beat*375,504,6,36,cream);text("Velas: "+b.candles+" / 3",1240,580,gold,30);}
     else ["Atrapa en la cinta","E · Hornear","E · Decorar","E · Montar"].forEach((v,i)=>text(v,1240,520+i*55,cream,27));
-    return;
+    return (target,positions) => {
+      c=target;
+    for(const p of s.players){const {x,y}=positions.get(p.id)??p;person(x,y,colors[p.slot],true);text(p.name,x,y+32,ink,20);if(p.bag.length)text(p.bag[0].name+" · "+({raw:"Crudo",baked:"Horneado",decorated:"Decorado"} as Record<string,string>)[p.bag[0].cake||""],x,y-52,ink,18);if(p.progress>0)rect(x-25,y+43,50*p.progress,6,"#378957");}
+    };
   }
   const wood = "#a65c35",
     teal = "#155950",
@@ -458,11 +488,13 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     });
   }
   for (const v of s.floor) icon(v.item,v.x,v.y);
+  const paintPlayers: Painter = (target,positions) => {
+    c=target;
   for (const p of [...s.players,...(s.alejo?[s.alejo]:[]),...(s.flor?[s.flor]:[])].sort(
     (a, b) => Number(a === me) - Number(b === me),
   )) {
     if(p.manager) continue;
-    const { x, y } = p;
+    const { x, y } = positions.get(p.id) ?? p;
     if (p === me) {
       dot(x, y + 5, 23, ink);
       dot(x, y + 5, 20, gold);
@@ -505,6 +537,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
       rect(x - 37, y + 24, 74 * progress, 8, mint);
     }
   }
+  };
   for(const f of s.flights){
     const t=(s.time-f.start)/.32;
     icon(f.item,f.x+(f.tx-f.x)*t,f.y+(f.ty-f.y)*t-65*Math.sin(Math.PI*t));
@@ -552,7 +585,7 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
     line(name+" "+n+"/"+max,103,n===0?red:n/max<=.33?gold:mint,20,x,132);
   });
   line(s.cash + " €", 46, gold, 29, 1340);
-  if(me.manager) return;
+  if(me.manager) return paintPlayers;
   line("HORNO", 135, mint, 22);
   if(s.rush!=="normal") line(s.rush==="aviso"?"¡Hora punta en breve!":s.rush==="punta"?"HORA PUNTA":"Descanso", 135, gold, 18, 1160,290);
   for (let i=0;i<3;i++) {
@@ -653,4 +686,5 @@ function draw(c: CanvasRenderingContext2D, s: State, id?: string) {
   )
     line("B   Lote · "+me.lot, s.mode==="tips"?794:937, gold, 22);
   else if (s.pass.length && !s.party) line("Pase · " + itemName(s.pass[0]), s.mode==="tips"?794:937, mint, 22);
+  return paintPlayers;
 }

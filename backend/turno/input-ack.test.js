@@ -1,0 +1,22 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Engine = require("./engine");
+test("the input sequence is acknowledged only on the authoritative simulation tick", () => {
+  const g = new Engine("survival");
+  assert.ok(g.add("p","Prueba","Cocina"));
+  assert.ok(g.start("p"));
+  const p = g.s.players[0];
+  g.input("p",{x:1,y:0,seq:7});
+  assert.equal(p.inputSeq,0);
+  g.step(.05);
+  assert.equal(p.inputSeq,7);
+  assert.equal(p.inputX,1);
+  g.input("p",{x:0,y:0,seq:8});
+  g.step(.05);
+  const x = p.x;
+  assert.equal(p.inputSeq,8);
+  assert.equal(p.inputX,0);
+  g.step(.05);
+  assert.equal(p.x,x);
+  assert.equal(p.inputSeq,8);
+});
