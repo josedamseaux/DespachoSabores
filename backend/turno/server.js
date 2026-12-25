@@ -73,6 +73,7 @@ io.on("connection", (socket) => {
     if (typeof ack === "function") ack(!!ok);
   });
   socket.on("keys", (k) => g?.input(socket.id, k));
+  socket.on("latency", (ack) => { if (typeof ack === "function") ack(); });
   socket.on("disconnect", () => {
     if (!g) return;
     g.remove(socket.id);
